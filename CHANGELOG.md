@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.7] - 2026-12-06
+
+- Leaving a subreddit works again: Unsubscribe (and the Joined button) no longer fails with "Reddit answered 400", on Android, Mac and Windows.
+
 ## [1.0.6] - 2026-11-26
 
 - Giphy GIFs now play in comments, as on Reddit's own app: a GIF reply shows the GIF instead of a giphy.com link, on Android, Mac and Windows (#13).

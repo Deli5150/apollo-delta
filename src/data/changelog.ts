@@ -2,6 +2,11 @@
 
 export const CHANGELOG: Array<{ version: string; date: string; notes: string[] }> = [
   {
+    version: '1.0.7',
+    date: 'December 2026',
+    notes: ['Leaving a subreddit works again (it failed with “Reddit answered 400”).']
+  },
+  {
     version: '1.0.6',
     date: 'November 2026',
     notes: ['Giphy GIFs play in comments instead of showing as a giphy.com link.']

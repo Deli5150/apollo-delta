@@ -97,7 +97,9 @@ export const markSpoiler = (name: string, on: boolean) => post(on ? '/api/spoile
 export const sendReplies = (name: string, on: boolean) => post('/api/sendreplies', { id: name, state: on })
 export const report = (name: string, reason: string) => post('/api/report', { thing_id: name, reason: 'other', other_reason: reason })
 export const blockUser = (name: string) => post('/api/block_user', { name })
-export const subscribe = (sr: string, on: boolean) => post('/api/subscribe', { action: on ? 'sub' : 'unsub', sr_name: sr, skip_initial_defaults: true })
+// skip_initial_defaults only goes with 'sub': Reddit answers an 'unsub' that carries it with a 400.
+export const subscribe = (sr: string, on: boolean) =>
+  post('/api/subscribe', on ? { action: 'sub', sr_name: sr, skip_initial_defaults: true } : { action: 'unsub', sr_name: sr })
 export const friend = (name: string, on: boolean) =>
   on ? post('/api/friend', { name, type: 'friend' }) : post('/api/unfriend', { name, type: 'friend', container: '' })
 
