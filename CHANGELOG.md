@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.8] - 2026-12-06
+
+- Make your own multireddits: New Multireddit in the subreddit list (or the + at its top) lets you name one and pick its subreddits, from your subscriptions or by name, and opens it right away. On Android, Mac and Windows.
+- Edit a multireddit (rename it, add or remove subreddits) from its menu or from the feed's menu; deleting one now asks first.
+- Add to Multireddit… in a subreddit's menu adds it to (or removes it from) any of your multireddits, or starts a new one with it.
+
 ## [1.0.7] - 2026-12-06
 
 - Leaving a subreddit works again: Unsubscribe (and the Joined button) no longer fails with "Reddit answered 400", on Android, Mac and Windows.

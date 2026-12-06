@@ -1,5 +1,5 @@
 import * as parse from './parse'
-import { get, myName, post, transport, useSession } from './transport'
+import { get, myName, post, RedditError, transport, useSession } from './transport'
 import type { Comment, CommentSort, Flair, Listing, Message, More, Multi, Post, Sort, Subreddit, TimeRange, Trophy, User, Vote } from './types'
 
 // Everything the app asks Reddit for, by what it is rather than by URL.
@@ -232,23 +232,42 @@ export async function multis(): Promise<Multi[]> {
   }
 }
 
-export async function createMulti(name: string, subreddits: string[]): Promise<void> {
-  const user = myName()
-  const path = `/user/${user}/m/${name.toLowerCase().replace(/[^a-z0-9_]/g, '_')}`
-  await post(`/api/multi${path}`, { model: JSON.stringify({ display_name: name, subreddits: subreddits.map((n) => ({ name: n })), visibility: 'private' }) })
+// Multireddits ("custom feeds"). A multi's path is /user/<you>/m/<name>, without the trailing slash.
+
+const multiModel = (name: string, subreddits: string[], description?: string) =>
+  JSON.stringify({ display_name: name, subreddits: subreddits.map((n) => ({ name: n })), visibility: 'private', ...(description !== undefined ? { description_md: description } : {}) })
+
+/** A PUT or DELETE on /api/multi…, which post() can't send; throws when Reddit says no. */
+async function multiRequest(method: 'PUT' | 'DELETE', path: string, form?: Record<string, string>): Promise<any> {
+  const id = useSession.getState().current
+  if (!id) throw new RedditError('Sign in to Reddit first.', 401, 'auth')
+  const res = await transport.request(id, { url: `https://www.reddit.com/api/multi${path.replace(/\/(?=\/r\/|$)/, '')}?raw_json=1`, method, form })
+  if (res.status === 0) throw new RedditError("Couldn't reach Reddit", 0, 'network')
+  if (res.status === 429) throw new RedditError('Slow down: Reddit is rate limiting you. Try again in a minute.', 429, 'ratelimit')
+  if (res.status >= 400 || res.blocked) throw new RedditError(res.json?.explanation ?? res.json?.message ?? `Reddit answered ${res.status}`, res.status)
+  return res.json
 }
 
-export async function deleteMulti(path: string): Promise<void> {
-  const id = useSession.getState().current
-  if (!id) return
-  await transport.request(id, { url: `https://www.reddit.com/api/multi${path}`, method: 'DELETE' })
+/**
+ * Makes a new private multireddit. Reddit names it after the display name (the name in the URL is
+ * ignored) and makes a new one even when the name is taken, so the answer's path is the one to use.
+ */
+export async function createMulti(name: string, subreddits: string[], description?: string): Promise<Multi> {
+  const slug = name.toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 50) || 'multi'
+  const j = await post(`/api/multi/user/${myName()}/m/${slug}`, { model: multiModel(name, subreddits, description) })
+  if (!j?.data?.path) throw new RedditError('Reddit didn\'t make the multireddit.')
+  return parse.multi(j.data)
 }
 
-export async function addToMulti(path: string, sr: string): Promise<void> {
-  const id = useSession.getState().current
-  if (!id) return
-  await transport.request(id, { url: `https://www.reddit.com/api/multi${path}/r/${sr}`, method: 'PUT', form: { model: JSON.stringify({ name: sr }) } })
+/** Renames a multireddit and replaces its subreddits. */
+export async function updateMulti(path: string, name: string, subreddits: string[], description?: string): Promise<Multi> {
+  const j = await multiRequest('PUT', path, { model: multiModel(name, subreddits, description) })
+  return parse.multi(j?.data ?? { name, display_name: name, path, subreddits: subreddits.map((n) => ({ name: n })) })
 }
+
+export const deleteMulti = (path: string): Promise<void> => multiRequest('DELETE', path).then(() => undefined)
+export const addToMulti = (path: string, sr: string): Promise<void> => multiRequest('PUT', `${path}/r/${sr}`, { model: JSON.stringify({ name: sr }) }).then(() => undefined)
+export const removeFromMulti = (path: string, sr: string): Promise<void> => multiRequest('DELETE', `${path}/r/${sr}`).then(() => undefined)
 
 export async function searchSubreddits(q: string, nsfw = false, limit = 25): Promise<Subreddit[]> {
   const j = await get('/subreddits/search', { q, limit, include_over_18: nsfw ? 'on' : undefined })

@@ -370,7 +370,7 @@ export function multi(d: Raw): Multi {
   return {
     name: d.name,
     displayName: d.display_name ?? d.name,
-    path: d.path,
+    path: String(d.path ?? '').replace(/\/$/, ''),
     owner: d.owner,
     subreddits: (d.subreddits ?? []).map((s: Raw) => s.name),
     icon: goodUrl(d.icon_url),

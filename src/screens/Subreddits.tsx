@@ -10,6 +10,7 @@ import { isFavorite, toggleFavorite, useStore } from '../lib/store'
 import { go } from '../nav'
 import { fail } from '../ui/actions'
 import { Avatar, Field, Header, IconButton, Screen } from '../ui/kit'
+import { addToMultiMenu, multiMenu, openMultiEditor } from '../ui/MultiEditor'
 import { showMenu } from '../ui/overlays'
 import { colors, fs, hexA } from '../ui/theme'
 import { toast } from '../ui/toast'
@@ -26,6 +27,8 @@ interface Item {
   sysColor?: string
   sub?: string
   fav?: boolean
+  /** Does this instead of opening a feed ("New Multireddit"). */
+  action?: () => void
 }
 
 const SYSTEM: Item[] = [
@@ -45,6 +48,9 @@ export function SubredditList({ current, onPick, header = true }: { current?: st
     if (account) void loadSubs()
   }, [account])
 
+  // A new multireddit opens straight away.
+  const newMulti = () => openMultiEditor({ onDone: (m) => onPick(m.path) })
+
   const sections = useMemo(() => {
     const f = q.trim().toLowerCase()
     const match = (s: string) => !f || s.toLowerCase().includes(f)
@@ -53,7 +59,9 @@ export function SubredditList({ current, onPick, header = true }: { current?: st
     if (sys.length) out.push({ title: '', data: sys })
     const favs = favorites.filter(match).map((n) => ({ key: `fav-${n}`, feed: n, title: n, icon: subs.find((s) => s.name.toLowerCase() === n.toLowerCase())?.icon, fav: true }))
     if (favs.length) out.push({ title: 'Favorites', data: favs })
-    const ms = multis.filter((m) => match(m.displayName)).map((m) => ({ key: `multi-${m.path}`, feed: m.path.replace(/\/$/, ''), title: m.displayName, icon: m.icon, sub: `${m.subreddits.length} subreddits` }))
+    const ms: Item[] = multis.filter((m) => match(m.displayName)).map((m) => ({ key: `multi-${m.path}`, feed: m.path.replace(/\/$/, ''), title: m.displayName, icon: m.icon, sub: `${m.subreddits.length} subreddits` }))
+    // "New Multireddit" ends the section (hidden while filtering, unless nothing else matched).
+    if (!f || ms.length) ms.push({ key: 'multi-new', feed: '#new-multireddit', title: 'New Multireddit', sys: 'add', sysColor: colors.accent, sub: 'Group subreddits into one feed', action: newMulti })
     if (ms.length) out.push({ title: 'Multireddits', data: ms })
     const groups = new Map<string, Item[]>()
     for (const s of subs) {
@@ -67,7 +75,7 @@ export function SubredditList({ current, onPick, header = true }: { current?: st
     // Typed a name you're not subscribed to: offer to go there.
     if (f && /^[a-z0-9_]{2,21}$/i.test(f) && !subs.some((s) => s.name.toLowerCase() === f)) out.push({ title: 'Go To', data: [{ key: `go-${f}`, feed: f, title: f, sys: 'arrow-forward', sysColor: colors.accent, sub: `Open r/${f}` }] })
     return out
-  }, [subs, multis, favorites, q, nsfw])
+  }, [subs, multis, favorites, q, nsfw, onPick])
 
   const random = async () => {
     try {
@@ -79,10 +87,11 @@ export function SubredditList({ current, onPick, header = true }: { current?: st
 
   const itemMenu = (it: Item) => {
     if (it.sys) return
-    if (it.feed.startsWith('/user/'))
-      return showMenu(it.title, [{ label: 'Open', onPress: () => onPick(it.feed) }, { label: 'Delete Multireddit', destructive: true, onPress: () => void api.deleteMulti(it.feed).then(() => (toast('Deleted'), void loadSubs(true))).catch(fail) }])
+    const multi = it.feed.startsWith('/user/') && multis.find((m) => m.path.replace(/\/$/, '') === it.feed)
+    if (multi) return multiMenu(multi, () => onPick(it.feed))
     showMenu(`r/${it.title}`, [
       { label: isFavorite(favorites, it.feed) ? 'Remove from Favorites' : 'Add to Favorites', onPress: () => toggleFavorite(it.feed) },
+      { label: 'Add to Multireddit…', onPress: () => addToMultiMenu(it.feed) },
       { label: 'About', onPress: () => go('About', { sr: it.feed }) },
       { label: 'Unsubscribe', destructive: true, onPress: () => void api.subscribe(it.feed, false).then(() => (toast(`Left r/${it.feed}`), void loadSubs(true))).catch(fail) }
     ])
@@ -96,6 +105,7 @@ export function SubredditList({ current, onPick, header = true }: { current?: st
           title="Subreddits"
           right={
             <View style={{ flexDirection: 'row' }}>
+              <IconButton icon="add" label="New Multireddit" onPress={newMulti} />
               <IconButton icon="shuffle" label="Random Subreddit" onPress={() => void random()} />
               <IconButton icon={loading ? 'sync' : 'refresh'} label="Refresh List" onPress={() => void loadSubs(true)} />
             </View>
@@ -118,7 +128,7 @@ export function SubredditList({ current, onPick, header = true }: { current?: st
           const on = current !== undefined && item.feed.toLowerCase() === current.toLowerCase()
           return (
             <Pressable
-              onPress={() => onPick(item.feed)}
+              onPress={() => (item.action ? item.action() : onPick(item.feed))}
               onLongPress={() => itemMenu(item)}
               style={({ hovered, pressed }: any) => ({ flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 12, paddingVertical: 7, marginHorizontal: 6, borderRadius: 10, backgroundColor: on ? colors.accentSoft : pressed ? colors.field : hovered ? hexA(colors.dark ? '#ffffff' : '#000000', 0.04) : 'transparent' })}
             >

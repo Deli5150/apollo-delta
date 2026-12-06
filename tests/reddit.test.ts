@@ -141,3 +141,10 @@ test('Giphy replies as Reddit really sends them: an "invalid" entry and a bare l
   assert.equal(gif?.previews?.[0]?.url, 'https://i.giphy.com/media/ntRQjO4ngRERi/giphy_s.gif')
   assert.equal(metaForHref('giphy|ntRQjO4ngRERi|downsized', undefined)?.url, 'https://i.giphy.com/media/ntRQjO4ngRERi/giphy.gif')
 })
+
+test('a multireddit path has no trailing slash, so it can be used as a feed', async () => {
+  const { multi } = await import('../src/lib/reddit/parse')
+  const m = multi({ name: 'games', display_name: 'Games', path: '/user/me/m/games/', owner: 'me', subreddits: [{ name: 'Games' }, { name: 'pcgaming' }] })
+  assert.equal(m.path, '/user/me/m/games')
+  assert.deepEqual(m.subreddits, ['Games', 'pcgaming'])
+})

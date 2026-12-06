@@ -148,7 +148,8 @@ const MESSAGES: Raw[] = [
 const ME_RAW = { name: ME, id: 'demo', icon_img: account.icon, link_karma: 15230, comment_karma: 8412, total_karma: 23642, created_utc: ago(60 * 24 * 1200), inbox_count: 1, has_mail: true, modhash: 'demo' }
 
 function feed(sr?: string): Raw {
-  const all = SEEDS.filter((s) => !sr || s.sr.toLowerCase() === sr.toLowerCase() || /^(all|popular)$/i.test(sr))
+  const names = sr?.toLowerCase().split('+')
+  const all = SEEDS.filter((s) => !names || names.includes(s.sr.toLowerCase()) || /^(all|popular)$/i.test(sr!))
   return listing(all.map((s) => ({ kind: 't3', data: postRaw(s) })))
 }
 
@@ -166,7 +167,8 @@ function answer(url: string, form?: RedditRequest['form']): unknown {
   if ((m = p.match(/^\/r\/([\w+]+)(?:\/(hot|new|top|rising|controversial|best))?$/))) return feed(m[1])
   if (p === '' || /^\/(hot|new|top|rising|best|controversial)$/.test(p)) return feed()
   if (p === '/subreddits/mine/subscriber' || /^\/subreddits\/(popular|new|search)$/.test(p)) return listing(SUBS.map(subRaw))
-  if (p === '/api/multi/mine') return []
+  if ((m = p.match(/^(\/user\/[\w-]+\/m\/\w+)(?:\/(hot|new|top|rising|controversial|best))?$/))) return feed(((demoMultis.get(m[1])?.subreddits ?? []) as Array<{ name: string }>).map((x) => x.name).join('+') || '-')
+  if (p === '/api/multi/mine') return [...demoMultis.values()].map((data) => ({ kind: 'LabeledMulti', data }))
   if ((m = p.match(/^\/message\/(\w+)/))) return listing(m[1] === 'unread' ? MESSAGES.filter((x) => x.data.new) : m[1] === 'sent' ? [] : MESSAGES)
   if ((m = p.match(/^\/user\/([\w-]+)\/about$/))) return { kind: 't2', data: m[1] === ME ? ME_RAW : { name: m[1], link_karma: 4200, comment_karma: 1800, total_karma: 6000, created_utc: ago(60 * 24 * 700) } }
   if (/^\/user\/[\w-]+\/trophies$/.test(p)) return { kind: 'TrophyList', data: { trophies: [] } }
@@ -189,6 +191,30 @@ function answer(url: string, form?: RedditRequest['form']): unknown {
   return { json: { errors: [], data: {} } }
 }
 
+// Multireddits made in the demo, kept until the app closes (path → Reddit's LabeledMulti data).
+const demoMultis = new Map<string, Record<string, unknown>>()
+
+function demoMulti(req: RedditRequest): RedditResponse | null {
+  const m = new URL(req.url).pathname.match(/^\/api\/multi(\/user\/[\w-]+\/m\/(\w+))(?:\/r\/(\w+))?$/)
+  if (!m || !req.method || req.method === 'GET') return null
+  const [, path, , sr] = m
+  const ok = (json: unknown, status = 200) => ({ status, url: req.url, json }) as RedditResponse
+  const model = req.form?.model ? JSON.parse(String(req.form.model)) : {}
+  const cur = demoMultis.get(path)
+  if (sr && cur) {
+    const subs = (cur.subreddits as Array<{ name: string }>).filter((x) => x.name.toLowerCase() !== sr.toLowerCase())
+    cur.subreddits = req.method === 'PUT' ? [...subs, { name: sr }] : subs
+    return ok({ name: sr })
+  }
+  if (req.method === 'DELETE') return demoMultis.delete(path), ok(null)
+  // Like Reddit, a new multireddit is named after its display name.
+  const name = req.method === 'POST' ? String(model.display_name).toLowerCase().replace(/[^a-z0-9_]+/g, '_') : path.split('/').pop()!
+  const at = `/user/${ME}/m/${name}`
+  const data = { name, display_name: model.display_name, path: `${at}/`, owner: ME, subreddits: model.subreddits ?? [], description_md: model.description_md ?? '', key_color: '#7b5cff' }
+  demoMultis.set(at, data)
+  return ok({ kind: 'LabeledMulti', data }, req.method === 'POST' ? 201 : 200)
+}
+
 export const demoTransport = {
   async accounts() {
     return [account]
@@ -203,6 +229,8 @@ export const demoTransport = {
   async reorder() {},
   async request(_id: string | null, req: RedditRequest): Promise<RedditResponse> {
     await new Promise((r) => setTimeout(r, 120))
+    const multi = demoMulti(req)
+    if (multi) return multi
     return { status: 200, url: req.url, json: answer(req.url, req.form) } as RedditResponse
   },
   async upload() {

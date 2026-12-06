@@ -3,7 +3,7 @@ import { Image } from 'expo-image'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, Text, View, type LayoutChangeEvent } from 'react-native'
 import { useShallow } from 'zustand/react/shallow'
-import { feedTitle, initialSort, isSubreddit, rememberSort, setSubscribed, SORTS, TIMES } from '../lib/feeds'
+import { feedTitle, initialSort, isSubreddit, rememberSort, setSubscribed, SORTS, TIMES, useSubs } from '../lib/feeds'
 import { keep } from '../lib/filters'
 import { compact } from '../lib/format'
 import { useWide, useDockSpace } from '../lib/layout'
@@ -15,6 +15,7 @@ import { isFavorite, markRead, toggleFavorite, useStore, visitSubreddit } from '
 import { go } from '../nav'
 import { fail } from '../ui/actions'
 import { Avatar, Button, Empty, ErrorView, Header, IconButton, Loading } from '../ui/kit'
+import { addToMultiMenu, openMultiEditor } from '../ui/MultiEditor'
 import { showMenu } from '../ui/overlays'
 import { OnScreenContext, useOnScreenTracking } from '../ui/media'
 import { PostCard } from '../ui/PostCard'
@@ -97,6 +98,8 @@ export function Feed({ feed, onOpen, selected, left, showBack }: FeedProps) {
   const onScreen = useOnScreenTracking()
   const wide = useWide()
   const sub = isSubreddit(feed)
+  // Your own multireddit (others' can be read but not changed).
+  const myMulti = useSubs((x) => (feed.startsWith('/user/') ? x.multis.find((m) => m.path.replace(/\/$/, '').toLowerCase() === feed.toLowerCase().replace(/\/$/, '')) : undefined))
 
   const load = useCallback(
     async (more: boolean, nextAfter: string | null = null) => {
@@ -185,6 +188,8 @@ export function Feed({ feed, onOpen, selected, left, showBack }: FeedProps) {
       { label: 'Gallery View', onPress: () => go('Gallery', { feed }) },
       { label: 'Search This Feed', onPress: () => go('SettingsPage', { page: `search:${feed}` }) },
       ...(sub ? [{ label: 'New Post', onPress: () => go('Compose', { mode: 'post', sr: feed }) }, { label: 'About & Rules', onPress: () => go('About', { sr: feed }) }, { label: 'Wiki', onPress: () => go('Wiki', { sr: feed }) }] : []),
+      ...(sub ? [{ label: 'Add to Multireddit…', onPress: () => addToMultiMenu(feed) }] : []),
+      ...(myMulti ? [{ label: 'Edit Multireddit', onPress: () => openMultiEditor({ multi: myMulti }) }] : []),
       { label: s.settings.hideReadPosts ? 'Show Read Posts' : 'Hide Read Posts', onPress: () => useStore.getState().set('hideReadPosts', !s.settings.hideReadPosts) },
       { label: 'Refresh', onPress: () => void refresh() }
     ])

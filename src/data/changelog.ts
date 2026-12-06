@@ -2,6 +2,15 @@
 
 export const CHANGELOG: Array<{ version: string; date: string; notes: string[] }> = [
   {
+    version: '1.0.8',
+    date: 'December 2026',
+    notes: [
+      'Make your own multireddits: New Multireddit in the subreddit list lets you name one and pick its subreddits.',
+      'Edit a multireddit from its menu or the feed’s menu; deleting one now asks first.',
+      'Add to Multireddit… in a subreddit’s menu adds it to any of your multireddits, or starts a new one.'
+    ]
+  },
+  {
     version: '1.0.7',
     date: 'December 2026',
     notes: ['Leaving a subreddit works again (it failed with “Reddit answered 400”).']
