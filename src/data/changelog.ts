@@ -2,6 +2,15 @@
 
 export const CHANGELOG: Array<{ version: string; date: string; notes: string[] }> = [
   {
+    version: '1.0.9',
+    date: 'December 2026',
+    notes: [
+      'Save GIF: GIFs save and share as the GIF itself, from the viewer and from a post’s menu.',
+      'A post’s menu can save its picture, GIF or video on phones too.',
+      'Swiping back on a tab’s own page no longer closes the app on Android.'
+    ]
+  },
+  {
     version: '1.0.8',
     date: 'December 2026',
     notes: [

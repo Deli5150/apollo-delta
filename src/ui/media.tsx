@@ -6,6 +6,7 @@ import { Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from
 import { create } from 'zustand'
 import { linkPreview } from '../lib/preview'
 import type { LinkPreview } from '../lib/storage'
+import { isGifFile } from '../lib/reddit/parse'
 import type { Media, MediaImage, Post } from '../lib/reddit/types'
 import { colors, fs, hexA } from './theme'
 import { Video } from './Video'
@@ -22,7 +23,26 @@ const ratio = (w?: number, h?: number) => (w && h ? Math.min(Math.max(w / h, 0.5
 
 // ── Full-screen viewer ───────────────────────────────────────────────────────────────────────
 
-export type ViewerItem = { kind: 'image'; url: string; caption?: string; width?: number; height?: number } | { kind: 'video'; hls?: string; mp4?: string; poster?: string }
+/** A video's `gif` is the GIF it was made from (GIFs play as MP4s), which Save GIF takes. */
+export type ViewerItem = { kind: 'image'; url: string; caption?: string; width?: number; height?: number } | { kind: 'video'; hls?: string; mp4?: string; poster?: string; gif?: string }
+
+export type SaveKind = 'image' | 'gif' | 'video'
+
+/** What Save and Share take from a viewer item: the GIF itself when there is one, else the picture or the video. */
+export function saveTarget(item: ViewerItem): { url: string; kind: SaveKind } | null {
+  if (item.kind === 'image') return { url: item.url, kind: isGifFile(item.url) ? 'gif' : 'image' }
+  if (item.gif) return { url: item.gif, kind: 'gif' }
+  return item.mp4 || item.hls ? { url: (item.mp4 ?? item.hls)!, kind: 'video' } : null
+}
+
+/** Save for a post's menu: its picture, GIF or video (not galleries: the viewer saves those one by one). */
+export function postSaveTarget(m: Media): { url: string; kind: SaveKind } | null {
+  if (m.kind !== 'image' && m.kind !== 'gif' && m.kind !== 'video') return null
+  const item = viewerItems(m)[0]
+  const t = item ? saveTarget(item) : null
+  // A video that only streams (HLS) can't be saved as a file.
+  return t && !(t.kind === 'video' && /\.m3u8/i.test(t.url)) ? t : null
+}
 
 /** Posts the viewer can step through (Gallery View): the arrow keys go on to the next post. */
 export interface ViewerSequence {
@@ -101,11 +121,11 @@ export function viewerItems(m: Media): ViewerItem[] {
     case 'image':
       return [{ kind: 'image', url: m.image.url, width: m.image.width, height: m.image.height }]
     case 'gif':
-      return m.mp4 ? [{ kind: 'video', mp4: m.mp4, poster: m.image.url }] : [{ kind: 'image', url: m.image.url }]
+      return m.mp4 ? [{ kind: 'video', mp4: m.mp4, poster: m.image.url, gif: m.gifFile }] : [{ kind: 'image', url: m.gifFile ?? m.image.url }]
     case 'gallery':
       return m.items.map((i) => ({ kind: 'image', url: i.url, caption: i.caption, width: i.width, height: i.height }))
     case 'video':
-      return [{ kind: 'video', hls: m.hls, mp4: m.mp4, poster: m.poster }]
+      return [{ kind: 'video', hls: m.hls, mp4: m.mp4, poster: m.poster, gif: m.gifFile }]
     default:
       return []
   }
@@ -131,7 +151,7 @@ export function InlineImage({ url, image, onPress }: { url: string; image?: Medi
     }
   }, [still])
   return (
-    <Pressable onPress={() => openViewer([animated ? { kind: 'video', mp4: image!.mp4 } : { kind: 'image', url: image?.url ?? url }])} style={{ alignSelf: 'flex-start', maxWidth: '100%' }}>
+    <Pressable onPress={() => openViewer([animated ? { kind: 'video', mp4: image!.mp4, gif: isGifFile(image!.url) ? image!.url : undefined } : { kind: 'image', url: image?.url ?? url }])} style={{ alignSelf: 'flex-start', maxWidth: '100%' }}>
       {animated ? (
         <View style={{ width: 320, maxWidth: '100%', aspectRatio: ratio(size?.w, size?.h), borderRadius: 10, overflow: 'hidden' }}>
           <Video mp4={image!.mp4} poster={still ?? src} />

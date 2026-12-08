@@ -3,7 +3,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { BlurTargetView } from 'expo-blur'
 import { StatusBar } from 'expo-status-bar'
 import { memo, useEffect, useRef, type ComponentRef } from 'react'
-import { ActivityIndicator, AppState, Platform, useColorScheme, View } from 'react-native'
+import { ActivityIndicator, AppState, BackHandler, Platform, useColorScheme, View } from 'react-native'
 import { Freeze } from 'react-freeze'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
@@ -93,6 +93,25 @@ function Tabs() {
 function pickTab(t: TabKey) {
   useTab.getState().set(t)
   if (nav.isReady() && nav.canGoBack()) nav.dispatch(StackActions.popToTop())
+}
+
+/**
+ * Android's back gesture on a tab's own page (nothing open on top) would close the app, which is
+ * easy to do by accident when swiping in from the edge. So there it goes to the Posts tab, and on
+ * Posts it does nothing. Pages, the viewer and pop-ups still go back as before: registered after
+ * React Navigation's handler, this one is asked first and passes when there's a page to go back to.
+ */
+function useNoBackOut() {
+  useEffect(() => {
+    if (Platform.OS !== 'android') return
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (nav.isReady() && nav.canGoBack()) return false
+      const { tab, set } = useTab.getState()
+      if (tab !== 'posts') set('posts')
+      return true
+    })
+    return () => sub.remove()
+  }, [])
 }
 
 /**
@@ -198,6 +217,7 @@ export default function App() {
   const system = useColorScheme()
   const wide = useWide()
   const navState = useRef<NavigationState | undefined>(undefined)
+  useNoBackOut()
 
   const dark = appearance === 'system' ? system !== 'light' : appearance === 'dark'
   const key = themeKey(themeId, dark, pureBlack)

@@ -17,6 +17,16 @@ export interface MediaFile {
 
 const MIME: Record<string, string> = { '.mp4': 'video/mp4', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg' }
 
+/**
+ * The file type to save as. Reddit's MP4 copy of a GIF keeps the .gif name (…/x.gif?format=mp4), so
+ * the format wins over the name.
+ */
+export function mediaExt(url: string, kind: 'image' | 'gif' | 'video'): string {
+  if (/[?&]format=mp4/i.test(url)) return '.mp4'
+  const name = url.split('?')[0].split('/').pop() || ''
+  return (/\.(jpe?g|png|webp|gif|mp4)$/i.exec(name)?.[0] ?? (kind === 'video' ? '.mp4' : kind === 'gif' ? '.gif' : '.jpg')).toLowerCase()
+}
+
 /** The candidate sound files for a v.redd.it video, newest naming first. */
 export function redditAudioUrls(videoUrl: string): string[] {
   const m = /^https:\/\/v\.redd\.it\/(\w+)\//.exec(videoUrl)
@@ -28,10 +38,9 @@ export function redditAudioUrls(videoUrl: string): string[] {
 const remove = (...uris: string[]) => Promise.all(uris.map((u) => deleteAsync(u, { idempotent: true }).catch(() => undefined))).then(() => undefined)
 
 /** Downloads `url` into the cache, as a picture or a video with its sound. Throws if it can't be fetched as a file. */
-export async function fetchMedia(url: string, kind: 'image' | 'video'): Promise<MediaFile> {
+export async function fetchMedia(url: string, kind: 'image' | 'gif' | 'video'): Promise<MediaFile> {
   if (/\.m3u8/i.test(url)) throw new Error('This video only streams, so it can’t be saved as a file.')
-  const name = url.split('?')[0].split('/').pop() || 'media'
-  const ext = (/\.(jpe?g|png|webp|gif|mp4)$/i.exec(name)?.[0] ?? (kind === 'video' ? '.mp4' : '.jpg')).toLowerCase()
+  const ext = mediaExt(url, kind)
   const stamp = Date.now()
   const file = `${cacheDirectory}delta-${stamp}${ext}`
   const res = await downloadAsync(url, file)

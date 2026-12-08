@@ -13,6 +13,7 @@ import { patched, remove, toggleHide, toggleSave, vote } from '../lib/things'
 import { toggleTranslation } from '../lib/translate'
 import { go, openExternal } from '../nav'
 import { confirm, showMenu, type MenuOption } from './overlays'
+import { postSaveTarget, type SaveKind } from './media'
 import { toast } from './toast'
 
 // What the ••• menus (and swipes / keyboard shortcuts) on posts and comments do.
@@ -35,11 +36,14 @@ export async function share(url: string, title?: string): Promise<void> {
  * apps that take the file rather than a link. Falls back to the link when it can't be fetched as a
  * file (streamed-only videos).
  */
-export async function shareMedia(url: string, kind: 'image' | 'video'): Promise<void> {
+const SAVE_LABEL: Record<SaveKind, string> = { image: 'Save Image', gif: 'Save GIF', video: 'Save Video' }
+const NOUN: Record<SaveKind, string> = { image: 'picture', gif: 'GIF', video: 'video' }
+
+export async function shareMedia(url: string, kind: SaveKind): Promise<void> {
   if (Platform.OS === 'web') return copy(url)
   try {
     if (!(await Sharing.isAvailableAsync())) throw new Error('no sharing')
-    toast(kind === 'video' ? 'Getting the video…' : 'Getting the picture…')
+    toast(`Getting the ${NOUN[kind]}…`)
     const file = await fetchMedia(url, kind)
     await Sharing.shareAsync(file.uri, { mimeType: file.mimeType })
   } catch {
@@ -47,8 +51,8 @@ export async function shareMedia(url: string, kind: 'image' | 'video'): Promise<
   }
 }
 
-/** Phones: saves a picture or video (with its sound) to the phone's gallery (issue #8). */
-export async function saveMedia(url: string, kind: 'image' | 'video'): Promise<void> {
+/** Saves a picture, GIF or video (with its sound): to the phone's gallery, or Downloads on a computer (issue #8). */
+export async function saveMedia(url: string, kind: SaveKind): Promise<void> {
   if (desktop) {
     await desktop.saveMedia(url).then(() => toast('Saved to Downloads')).catch(fail)
     return
@@ -57,10 +61,10 @@ export async function saveMedia(url: string, kind: 'image' | 'video'): Promise<v
   try {
     const perm = await MediaLibrary.requestPermissionsAsync(true)
     if (!perm.granted) return toast('Allow Apollo Delta to save to your photos in your phone’s Settings to save pictures and videos.')
-    toast(kind === 'video' ? 'Saving the video…' : 'Saving the picture…')
+    toast(`Saving the ${NOUN[kind]}…`)
     file = await fetchMedia(url, kind)
     await MediaLibrary.saveToLibraryAsync(file.uri)
-    toast(kind === 'video' ? 'Video saved to your gallery' : 'Picture saved to your gallery')
+    toast(`${kind === 'gif' ? 'GIF' : kind === 'video' ? 'Video' : 'Picture'} saved to your gallery`)
   } catch (e) {
     fail(e)
   } finally {
@@ -128,6 +132,7 @@ export function postMenu(p0: Post, opts: { inThread?: boolean } = {}): void {
   const own = me && p.author.toLowerCase() === me.toLowerCase()
   const { favorites, settings } = useStore.getState()
   const fav = favorites.some((f) => f.toLowerCase() === p.subreddit.toLowerCase())
+  const saving = postSaveTarget(p.media)
   const options: MenuOption[] = [
     { label: p.likes === 1 ? 'Remove Upvote' : 'Upvote', onPress: () => void doVote(p, 1) },
     { label: p.likes === -1 ? 'Remove Downvote' : 'Downvote', onPress: () => void doVote(p, -1) },
@@ -145,7 +150,7 @@ export function postMenu(p0: Post, opts: { inThread?: boolean } = {}): void {
     { label: `u/${p.author}`, sub: 'View profile', onPress: () => go('User', { name: p.author }) },
     { label: fav ? `Remove r/${p.subreddit} from Favorites` : `Add r/${p.subreddit} to Favorites`, onPress: () => toggleFavorite(p.subreddit) },
     { label: 'Open in Browser', onPress: () => openExternal(redditUrl(p.permalink)) },
-    ...(desktop && p.media.kind !== 'none' && (p.media.kind === 'image' || p.media.kind === 'gif') ? [{ label: 'Save Image', onPress: () => void desktop!.saveMedia((p.media as { image: { url: string } }).image.url).catch(fail) }] : []),
+    ...(saving ? [{ label: SAVE_LABEL[saving.kind], onPress: () => void saveMedia(saving.url, saving.kind) }] : []),
     ...(opts.inThread ? [] : [{ label: 'Mark as Unread', onPress: () => forgetRead(p.name) }]),
     { label: `Filter r/${p.subreddit}`, onPress: () => filterSubreddit(p.subreddit) },
     ...(own

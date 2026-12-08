@@ -24,9 +24,10 @@ export interface MediaImage {
 
 export type Media =
   | { kind: 'image'; image: MediaImage }
-  | { kind: 'gif'; image: MediaImage; mp4?: string }
+  /** gifFile: the GIF itself (for Save GIF), when there is one; the feed plays the MP4. */
+  | { kind: 'gif'; image: MediaImage; mp4?: string; gifFile?: string }
   | { kind: 'gallery'; items: MediaImage[] }
-  | { kind: 'video'; hls?: string; dash?: string; mp4?: string; width: number; height: number; poster?: string; duration?: number; gif?: boolean }
+  | { kind: 'video'; hls?: string; dash?: string; mp4?: string; width: number; height: number; poster?: string; duration?: number; gif?: boolean; gifFile?: string }
   | { kind: 'youtube'; id: string; poster?: string; start?: number }
   | { kind: 'embed'; html?: string; url: string; poster?: string; provider?: string }
   | { kind: 'imgur-album'; id: string; poster?: string }

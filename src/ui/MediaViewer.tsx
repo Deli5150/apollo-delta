@@ -12,7 +12,7 @@ import { go, nav } from '../nav'
 import { ThreadView } from '../screens/Thread'
 import { copy, fail, saveMedia, share, shareMedia } from './actions'
 import type { Post } from '../lib/reddit/types'
-import { useViewer, viewerItems, type ViewerItem } from './media'
+import { saveTarget, useViewer, viewerItems, type ViewerItem } from './media'
 import { colors } from './theme'
 import { toast, ToastHost } from './toast'
 import { Video } from './Video'
@@ -126,6 +126,9 @@ export function MediaViewerHost() {
   })
   if (!open || !item) return null
   const url = item.kind === 'image' ? item.url : (item.mp4 ?? item.hls ?? '')
+  // What Save and Share take: the GIF itself for a GIF (shown as its MP4), else what's shown.
+  const saving = saveTarget(item) ?? { url, kind: item.kind }
+  const noun = saving.kind === 'gif' ? 'GIF' : saving.kind === 'video' ? 'Video' : 'Picture'
   const phone = Platform.OS !== 'web'
   // The stage as laid out (on phones it runs under the status and navigation bars).
   const W = box?.w ?? width
@@ -193,7 +196,7 @@ export function MediaViewerHost() {
           </Text>
         )}
         <View style={{ position: 'absolute', top, right: 10, flexDirection: 'row', gap: 4 }}>
-          {desktop && <Tool icon="download-outline" label="Save" onPress={() => void desktop!.saveMedia(url).then(() => toast('Saved to Downloads')).catch(fail)} />}
+          {desktop && <Tool icon="download-outline" label={`Save ${noun}`} onPress={() => void saveMedia(saving.url, saving.kind)} />}
           {desktop && item.kind === 'image' && <Tool icon="copy-outline" label="Copy Image" onPress={() => (desktop!.copyImage(url), toast('Image copied'))} />}
           {phone && <Tool icon="share-outline" label="Share" onPress={() => setSharing((v) => !v)} />}
           <Tool icon="link-outline" label="Copy Link" onPress={() => void copy(url)} />
@@ -209,9 +212,9 @@ export function MediaViewerHost() {
                 <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.08)' }} />
               </>
             )}
-            <ShareChoice icon={item.kind === 'video' ? 'videocam-outline' : 'image-outline'} label={item.kind === 'video' ? 'Share Video' : 'Share Picture'} onPress={() => (setSharing(false), void shareMedia(url, item.kind))} />
+            <ShareChoice icon={saving.kind === 'video' ? 'videocam-outline' : 'image-outline'} label={`Share ${noun}`} onPress={() => (setSharing(false), void shareMedia(saving.url, saving.kind))} />
             <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.08)' }} />
-            <ShareChoice icon="download-outline" label={item.kind === 'video' ? 'Save Video' : 'Save Picture'} onPress={() => (setSharing(false), void saveMedia(url, item.kind))} />
+            <ShareChoice icon="download-outline" label={`Save ${noun}`} onPress={() => (setSharing(false), void saveMedia(saving.url, saving.kind))} />
           </View>
         )}
         {post && (

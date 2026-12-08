@@ -71,4 +71,19 @@ function redditAudioUrls(videoUrl) {
   return ['CMAF_AUDIO_128.mp4', 'CMAF_AUDIO_64.mp4', 'DASH_AUDIO_128.mp4', 'DASH_AUDIO_64.mp4', 'DASH_audio.mp4', 'audio'].map((f) => base + f)
 }
 
-module.exports = { muxAudioVideo, redditAudioUrls }
+/**
+ * The name to save a picture, GIF or video under in Downloads. Reddit's videos are named like
+ * CMAF_720.mp4 and Giphy's all giphy.gif, so those are named after the video or GIF instead; Reddit's
+ * MP4 copy of a GIF keeps the .gif name (…/x.gif?format=mp4), so it gets .mp4.
+ */
+function fileName(url) {
+  const u = new URL(url)
+  const redditVideo = /^\/(\w+)\//.exec(u.pathname)
+  if (u.hostname === 'v.redd.it' && redditVideo) return `${redditVideo[1]}.mp4`
+  const giphy = /^\/media\/([\w-]+)\/giphy\.(gif|mp4)$/.exec(u.pathname)
+  let name = giphy ? `giphy-${giphy[1]}.${giphy[2]}` : decodeURIComponent(u.pathname.split('/').pop() || 'media').replace(/[^\w.-]/g, '_')
+  if (u.searchParams.get('format') === 'mp4') name = name.replace(/\.\w+$/, '') + '.mp4'
+  return name
+}
+
+module.exports = { fileName, muxAudioVideo, redditAudioUrls }

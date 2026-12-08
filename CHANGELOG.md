@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.9] - 2026-12-08
+
+- Save GIF: GIFs in posts and comments save (and share) as the GIF itself, like pictures and videos, from the full-screen viewer and from a post's menu. On Android, Mac and Windows. GIFs Reddit hosts only as video still save as MP4.
+- A post's menu has Save Image, Save GIF or Save Video on phones too, not just on Mac and Windows.
+- Saved files get the right name and type: Reddit's MP4 copy of a GIF is saved as .mp4, and Giphy GIFs are named after the GIF.
+- Android: swiping back on a tab's own page no longer closes the app. It goes to Posts, and on Posts it does nothing.
+
 ## [1.0.8] - 2026-12-06
 
 - Make your own multireddits: New Multireddit in the subreddit list (or the + at its top) lets you name one and pick its subreddits, from your subscriptions or by name, and opens it right away. On Android, Mac and Windows.

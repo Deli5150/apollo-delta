@@ -148,3 +148,27 @@ test('a multireddit path has no trailing slash, so it can be used as a feed', as
   assert.equal(m.path, '/user/me/m/games')
   assert.deepEqual(m.subreddits, ['Games', 'pcgaming'])
 })
+
+test('a GIF post keeps the GIF itself for Save GIF, not the MP4 it plays', async () => {
+  const { isGifFile } = await import('../src/lib/reddit/parse')
+  const src = 'https://preview.redd.it/zq3ow306l75i1.gif?s=8c8d'
+  const g = post({
+    id: 'g', name: 't3_g', title: 't', author: 'u', subreddit: 's', post_hint: 'image', domain: 'i.redd.it', url: 'https://i.redd.it/zq3ow306l75i1.gif',
+    preview: { images: [{ source: { url: src, width: 400, height: 300 }, resolutions: [], variants: { gif: { source: { url: src, width: 400, height: 300 } }, mp4: { source: { url: 'https://preview.redd.it/zq3ow306l75i1.gif?format=mp4&s=f9a0', width: 400, height: 300 } } } }] }
+  })
+  assert.equal(g.media.kind, 'gif')
+  assert.equal(g.media.kind === 'gif' && g.media.gifFile, 'https://i.redd.it/zq3ow306l75i1.gif')
+  const i = post({ id: 'i', name: 't3_i', title: 't', author: 'u', subreddit: 's', domain: 'i.imgur.com', url: 'https://i.imgur.com/XyZ.gifv' })
+  assert.equal(i.media.kind === 'video' && i.media.gifFile, 'https://i.imgur.com/XyZ.gif')
+  assert.equal(isGifFile('https://preview.redd.it/x.gif?format=mp4&s=1'), false)
+  assert.equal(isGifFile('https://i.giphy.com/media/abc/giphy.gif'), true)
+  assert.equal(isGifFile('https://i.redd.it/x.png'), false)
+})
+
+test('desktop names saved files after the GIF or video, with the right type', async () => {
+  const { fileName } = await import('../desktop/media.cjs')
+  assert.equal(fileName('https://preview.redd.it/abc.gif?format=mp4&s=1'), 'abc.mp4')
+  assert.equal(fileName('https://i.redd.it/abc.gif'), 'abc.gif')
+  assert.equal(fileName('https://i.giphy.com/media/Xy1/giphy.gif'), 'giphy-Xy1.gif')
+  assert.equal(fileName('https://v.redd.it/vid/CMAF_720.mp4?source=fallback'), 'vid.mp4')
+})

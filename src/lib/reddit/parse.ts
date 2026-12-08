@@ -108,6 +108,9 @@ export function youTubeId(url: string): { id: string; start?: number } | null {
 
 const IMAGE_EXT = /\.(jpe?g|png|webp|avif)(\?|$)/i
 
+/** A URL that is a GIF file (not Reddit's MP4 of one, which also ends in .gif but has ?format=mp4). */
+export const isGifFile = (url?: string): url is string => Boolean(url) && /\.gif(\?|$)/i.test(url!) && !/[?&]format=mp4/i.test(url!)
+
 function media(d: Raw): Media {
   const preview = d.preview?.images?.[0]
   const poster = preview ? decode(preview.source?.url) : undefined
@@ -135,7 +138,7 @@ function media(d: Raw): Media {
   if (imgur) {
     if (imgur[1]) return { kind: 'imgur-album', id: imgur[2], poster }
     const ext = (imgur[3] ?? '').toLowerCase()
-    if (ext === '.gifv' || ext === '.mp4' || ext === '.gif') return { kind: 'video', mp4: `https://i.imgur.com/${imgur[2]}.mp4`, width: preview?.source?.width ?? 16, height: preview?.source?.height ?? 9, poster, gif: true }
+    if (ext === '.gifv' || ext === '.mp4' || ext === '.gif') return { kind: 'video', mp4: `https://i.imgur.com/${imgur[2]}.mp4`, width: preview?.source?.width ?? 16, height: preview?.source?.height ?? 9, poster, gif: true, gifFile: `https://i.imgur.com/${imgur[2]}.gif` }
     const img = image(preview?.source, preview?.resolutions)
     return { kind: 'image', image: img ? { ...img, url: `https://i.imgur.com/${imgur[2]}${ext || '.jpg'}` } : { url: `https://i.imgur.com/${imgur[2]}${ext || '.jpg'}`, width: 0, height: 0 } }
   }
@@ -143,7 +146,8 @@ function media(d: Raw): Media {
   const mp4 = preview?.variants?.mp4
   if (mp4?.source?.url && (d.post_hint === 'image' || /\.gif(\?|$)/i.test(url))) {
     const img = image(preview.variants.gif?.source ?? preview.source, preview.resolutions)!
-    return { kind: 'gif', image: img, mp4: decode(mp4.source.url) }
+    // Save GIF takes the GIF as posted (i.redd.it), else Reddit's full-size copy of it.
+    return { kind: 'gif', image: img, mp4: decode(mp4.source.url), gifFile: isGifFile(url) ? url : isGifFile(img.url) ? img.url : undefined }
   }
   if (d.post_hint === 'image' || IMAGE_EXT.test(url) || d.domain === 'i.redd.it') {
     const img = image(preview?.source, preview?.resolutions)

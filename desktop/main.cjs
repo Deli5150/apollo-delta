@@ -220,9 +220,7 @@ ipcMain.handle('file:open', async (_e, extensions) => {
 
 /** Saves a picture or video from Reddit into Downloads (or where you choose). */
 ipcMain.handle('media:save', async (_e, url, ask) => {
-  const reddit_video = /^https:\/\/v\.redd\.it\/(\w+)\//.exec(url)
-  // Reddit's own videos are named like CMAF_720.mp4: name them after the video instead.
-  const name = reddit_video ? `${reddit_video[1]}.mp4` : decodeURIComponent(new URL(url).pathname.split('/').pop() || 'media').replace(/[^\w.-]/g, '_')
+  const name = media.fileName(url)
   let target = path.join(app.getPath('downloads'), name)
   if (ask) {
     const r = await dialog.showSaveDialog(win, { defaultPath: target })
