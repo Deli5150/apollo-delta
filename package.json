@@ -1,6 +1,6 @@
 {
   "name": "apollo-delta",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "description": "Apollo Delta — a Reddit client inspired by Apollo, for macOS, Windows and Android. No API key needed.",
   "main": "index.ts",
   "dependencies": {

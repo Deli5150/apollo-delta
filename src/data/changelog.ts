@@ -2,6 +2,11 @@
 
 export const CHANGELOG: Array<{ version: string; date: string; notes: string[] }> = [
   {
+    version: '1.0.11',
+    date: 'December 2026',
+    notes: ['A search button in a subreddit’s top bar searches that subreddit.']
+  },
+  {
     version: '1.0.10',
     date: 'December 2026',
     notes: ['Flair filters: tap a flair under a subreddit’s header to see only posts with that flair.']

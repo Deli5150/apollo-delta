@@ -243,7 +243,8 @@ export function Feed({ feed, onOpen, selected, left, showBack }: FeedProps) {
     showMenu(feedTitle(feed), [
       { label: s.postSize === 'large' ? 'Compact Posts' : 'Large Posts', onPress: () => useStore.getState().set('postSize', s.postSize === 'large' ? 'compact' : 'large') },
       { label: 'Gallery View', onPress: () => go('Gallery', { feed }) },
-      { label: 'Search This Feed', onPress: () => go('SettingsPage', { page: `search:${feed}` }) },
+      // Subreddits have it as a button in the header.
+      ...(sub ? [] : [{ label: 'Search This Feed', onPress: () => go('SettingsPage', { page: `search:${feed}` }) }]),
       ...(sub ? [{ label: 'New Post', onPress: () => go('Compose', { mode: 'post', sr: feed }) }, { label: 'About & Rules', onPress: () => go('About', { sr: feed }) }, { label: 'Wiki', onPress: () => go('Wiki', { sr: feed }) }] : []),
       ...(sub ? [{ label: 'Add to Multireddit…', onPress: () => addToMultiMenu(feed) }] : []),
       ...(myMulti ? [{ label: 'Edit Multireddit', onPress: () => openMultiEditor({ multi: myMulti }) }] : []),
@@ -285,6 +286,7 @@ export function Feed({ feed, onOpen, selected, left, showBack }: FeedProps) {
       }
       right={
         <View style={{ flexDirection: 'row' }}>
+          {sub && <IconButton icon="search" label={`Search r/${feed}`} onPress={() => go('SettingsPage', { page: `search:${feed}` })} />}
           <IconButton icon="swap-vertical" label="Sort" onPress={sortMenu} />
           {sub && <IconButton icon="create-outline" label="New Post" onPress={() => go('Compose', { mode: 'post', sr: feed })} />}
           {Platform.OS === 'web' && <IconButton icon="refresh" label="Refresh" onPress={() => void refresh()} />}

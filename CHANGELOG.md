@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.11] - 2026-12-09
+
+- Search a subreddit from its top bar: a search button sits next to Sort on every subreddit, instead of Search This Feed in the ⋯ menu. On Android, Mac and Windows.
+
 ## [1.0.10] - 2026-12-09
 
 - Flair filters: a subreddit's page has a row of its post flairs (All, Help, Bug Report…) under the header. Tap one to see only posts with that flair, in the sort you picked; tap it again or All to see everything. On Android, Mac and Windows.
