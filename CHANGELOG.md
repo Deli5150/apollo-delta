@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.10] - 2026-12-09
+
+- Flair filters: a subreddit's page has a row of its post flairs (All, Help, Bug Report…) under the header. Tap one to see only posts with that flair, in the sort you picked; tap it again or All to see everything. On Android, Mac and Windows.
+- Subreddits that don't list their flairs to you get chips for the flairs on their recent posts.
+
 ## [1.0.9] - 2026-12-08
 
 - Save GIF: GIFs in posts and comments save (and share) as the GIF itself, like pictures and videos, from the full-screen viewer and from a post's menu. On Android, Mac and Windows. GIFs Reddit hosts only as video still save as MP4.

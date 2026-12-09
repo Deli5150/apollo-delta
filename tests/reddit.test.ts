@@ -172,3 +172,7 @@ test('desktop names saved files after the GIF or video, with the right type', as
   assert.equal(fileName('https://i.giphy.com/media/Xy1/giphy.gif'), 'giphy-Xy1.gif')
   assert.equal(fileName('https://v.redd.it/vid/CMAF_720.mp4?source=fallback'), 'vid.mp4')
 })
+
+test('flair filtering searches a subreddit through a host that serves search', () => {
+  assert.deepEqual(routesFor('GET', '/r/ApolloReborn/search').routes.map((r) => r.host)[0], 'oauth')
+})

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons'
 import { Image } from 'expo-image'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, Text, View, type LayoutChangeEvent } from 'react-native'
+import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native'
 import { useShallow } from 'zustand/react/shallow'
 import { feedTitle, initialSort, isSubreddit, rememberSort, setSubscribed, SORTS, TIMES, useSubs } from '../lib/feeds'
 import { keep } from '../lib/filters'
@@ -20,7 +20,7 @@ import { showMenu } from '../ui/overlays'
 import { OnScreenContext, useOnScreenTracking } from '../ui/media'
 import { PostCard } from '../ui/PostCard'
 import { SignInButtons } from '../ui/SignIn'
-import { colors, fs, MAX_WIDTH } from '../ui/theme'
+import { colors, fs, hexA, MAX_WIDTH } from '../ui/theme'
 import { toast } from '../ui/toast'
 
 // A feed of posts: Home, Popular, All, a subreddit, several, or a multireddit.
@@ -70,6 +70,51 @@ export function SubredditHeader({ sr, onAbout }: { sr: Subreddit; onAbout: () =>
   )
 }
 
+/** A subreddit's flairs as a row of chips: All, then each flair; picking one shows only its posts. */
+function FlairBar({ flairs, selected, onPick }: { flairs: api.FlairChoice[]; selected: api.FlairChoice | null; onPick: (f: api.FlairChoice | null) => void }) {
+  const chip = (key: string, label: string, on: boolean, onPress: () => void, dot?: string) => (
+    <Pressable
+      key={key}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      accessibilityLabel={key === 'all' ? 'All Flairs' : `Flair ${label}`}
+      style={({ pressed, hovered }: any) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        height: 32,
+        paddingHorizontal: 12,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: on ? colors.accentHi : colors.border,
+        backgroundColor: on ? colors.accentSoft : pressed || hovered ? hexA(colors.dark ? '#ffffff' : '#000000', 0.06) : 'transparent'
+      })}
+    >
+      {on ? <Ionicons name="checkmark" size={15} color={colors.accentHi} /> : dot ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: dot }} /> : null}
+      <Text numberOfLines={1} style={{ color: on ? colors.accentHi : colors.text, fontSize: fs(13.5), fontWeight: '600', maxWidth: 220 }}>
+        {label}
+      </Text>
+    </Pressable>
+  )
+  const chips = [
+    <Ionicons key="icon" name="filter" size={17} color={colors.dim} style={{ marginRight: 2 }} />,
+    chip('all', 'All', !selected, () => onPick(null)),
+    ...flairs.map((f) => {
+      const on = selected?.query === f.query
+      return chip(f.query, f.flair.text, on, () => onPick(on ? null : f), f.flair.bg && f.flair.bg !== 'transparent' ? f.flair.bg : undefined)
+    })
+  ]
+  const box = { backgroundColor: colors.card, marginTop: -8, marginBottom: 8 }
+  // Phones swipe through one row; desktop wraps them (a mouse wheel can't scroll sideways).
+  if (Platform.OS === 'web') return <View style={{ ...box, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingBottom: 12 }}>{chips}</View>
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingBottom: 12 }} style={box}>
+      {chips}
+    </ScrollView>
+  )
+}
+
 interface FeedProps {
   feed: string
   onOpen: (p: Post) => void
@@ -79,7 +124,7 @@ interface FeedProps {
   showBack?: boolean
 }
 
-const cacheKey = (account: string | null, feed: string, sort: Sort, time: TimeRange) => `feed-${account}-${feed || 'home'}-${sort}-${time}`.toLowerCase()
+const cacheKey = (account: string | null, feed: string, sort: Sort, time: TimeRange, flair?: string) => `feed-${account}-${feed || 'home'}-${sort}-${time}${flair ? `-flair-${flair}` : ''}`.toLowerCase()
 
 export function Feed({ feed, onOpen, selected, left, showBack }: FeedProps) {
   const account = useSession((s) => s.current)
@@ -91,6 +136,8 @@ export function Feed({ feed, onOpen, selected, left, showBack }: FeedProps) {
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<RedditError | null>(null)
   const [sr, setSr] = useState<Subreddit | null>(null)
+  const [flairs, setFlairs] = useState<api.FlairChoice[]>([])
+  const [flair, setFlair] = useState<api.FlairChoice | null>(null)
   const [width, setWidth] = useState(600)
   const req = useRef(0)
   const list = useRef<FlatList<Post>>(null)
@@ -106,7 +153,9 @@ export function Feed({ feed, onOpen, selected, left, showBack }: FeedProps) {
       const id = ++req.current
       if (!more) setError(null)
       try {
-        const page = await api.feed(feed, sort, time, more ? nextAfter : null)
+        let page = flair && sub ? await api.flairFeed(feed, flair, sort, time, more ? nextAfter : null) : await api.feed(feed, sort, time, more ? nextAfter : null)
+        // A flair page can come back empty after leaving out loose matches: read on a little.
+        for (let i = 0; flair && sub && !page.items.length && page.after && i < 3; i++) page = await api.flairFeed(feed, flair, sort, time, page.after)
         if (id !== req.current) return
         setItems((prev) => {
           if (!more) return page.items
@@ -114,7 +163,7 @@ export function Feed({ feed, onOpen, selected, left, showBack }: FeedProps) {
           return [...prev, ...page.items.filter((p) => !seen.has(p.name))]
         })
         setAfter(page.after)
-        if (!more) void cacheSet(cacheKey(account, feed, sort, time), JSON.stringify(page))
+        if (!more) void cacheSet(cacheKey(account, feed, sort, time, flair?.query), JSON.stringify(page))
       } catch (e) {
         if (id === req.current) setError(e as RedditError)
       } finally {
@@ -124,7 +173,7 @@ export function Feed({ feed, onOpen, selected, left, showBack }: FeedProps) {
         }
       }
     },
-    [feed, sort, time, account]
+    [feed, sort, time, account, flair, sub]
   )
 
   // A feed opens with its cached first page (if any) while the fresh one loads.
@@ -133,7 +182,7 @@ export function Feed({ feed, onOpen, selected, left, showBack }: FeedProps) {
     setLoading(true)
     setItems([])
     setAfter(null)
-    void cacheGet(cacheKey(account, feed, sort, time)).then((c) => {
+    void cacheGet(cacheKey(account, feed, sort, time, flair?.query)).then((c) => {
       if (!live || !c) return
       try {
         const page = JSON.parse(c)
@@ -149,6 +198,8 @@ export function Feed({ feed, onOpen, selected, left, showBack }: FeedProps) {
 
   useEffect(() => {
     setSr(null)
+    setFlairs([])
+    setFlair(null)
     if (!sub || !account) return
     visitSubreddit(feed)
     let live = true
@@ -156,6 +207,7 @@ export function Feed({ feed, onOpen, selected, left, showBack }: FeedProps) {
       .about(feed)
       .then((x) => live && setSr(x))
       .catch(() => {})
+    void api.subredditFlairs(feed).then((x) => live && setFlairs(x))
     return () => {
       live = false
     }
@@ -166,6 +218,11 @@ export function Feed({ feed, onOpen, selected, left, showBack }: FeedProps) {
   const setSort = (next: Sort, nextTime: TimeRange = time) => {
     setSortState({ sort: next, time: nextTime })
     rememberSort(feed, next, nextTime)
+    list.current?.scrollToOffset({ offset: 0, animated: false })
+  }
+
+  const pickFlair = (f: api.FlairChoice | null) => {
+    setFlair(f)
     list.current?.scrollToOffset({ offset: 0, animated: false })
   }
 
@@ -221,7 +278,8 @@ export function Feed({ feed, onOpen, selected, left, showBack }: FeedProps) {
           </Text>
           <Text style={{ color: colors.dim, fontSize: fs(12) }}>
             {sortLabel}
-            {timeLabel} <Ionicons name="chevron-down" size={11} color={colors.dim} />
+            {timeLabel}
+            {flair ? ` · ${flair.flair.text}` : ''} <Ionicons name="chevron-down" size={11} color={colors.dim} />
           </Text>
         </Pressable>
       }
@@ -259,9 +317,16 @@ export function Feed({ feed, onOpen, selected, left, showBack }: FeedProps) {
             <PostCard post={item} showSubreddit={!sub} width={Math.min(width, MAX_WIDTH)} selected={selected === item.name} onOpen={open} />
           </View>
         )}
-        ListHeaderComponent={sr ? <View style={{ width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center' }}><SubredditHeader sr={sr} onAbout={() => go('About', { sr: sr.name })} /></View> : undefined}
+        ListHeaderComponent={
+          sr ? (
+            <View style={{ width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center' }}>
+              <SubredditHeader sr={sr} onAbout={() => go('About', { sr: sr.name })} />
+              {flairs.length > 0 && <FlairBar flairs={flairs} selected={flair} onPick={pickFlair} />}
+            </View>
+          ) : undefined
+        }
         ListEmptyComponent={
-          loading ? <Loading /> : error ? <ErrorView error={error.message} onRetry={() => (setLoading(true), void load(false))} /> : <Empty icon="file-tray-outline" title="No posts" text={items.length ? 'Your filters hid every post here.' : undefined} />
+          loading ? <Loading /> : error ? <ErrorView error={error.message} onRetry={() => (setLoading(true), void load(false))} /> : <Empty icon="file-tray-outline" title="No posts" text={items.length ? 'Your filters hid every post here.' : flair ? `Nothing with the ${flair.flair.text} flair turned up.` : undefined} />
         }
         ListFooterComponent={
           shown.length && after ? (

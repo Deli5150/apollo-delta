@@ -184,6 +184,46 @@ export async function linkFlairs(sr: string): Promise<LinkFlair[]> {
   }
 }
 
+/** A flair to filter a subreddit by: `query` is the text Reddit searches for, `flair` how it looks. */
+export interface FlairChoice {
+  query: string
+  flair: Flair
+}
+
+/**
+ * The post flairs to filter a subreddit by. Reddit only lists a subreddit's flairs to people who can
+ * use them (big subreddits answer 403), so otherwise they're gathered from its recent posts.
+ */
+export async function subredditFlairs(sr: string): Promise<FlairChoice[]> {
+  const listed = await linkFlairs(sr)
+  if (listed.length) return listed.map((f) => ({ query: f.text, flair: f.flair }))
+  const seen = new Map<string, FlairChoice>()
+  for (const [sort, t] of [['hot', undefined], ['top', 'month']] as const) {
+    try {
+      const j = await get(`/r/${sr}/${sort}`, { limit: 100, t })
+      for (const c of children(j)) {
+        const d = c.data ?? {}
+        const f = parse.flair(d.link_flair_text, d.link_flair_richtext, d.link_flair_background_color, d.link_flair_text_color)
+        if (f?.text && d.link_flair_text && !seen.has(f.text.toLowerCase())) seen.set(f.text.toLowerCase(), { query: String(d.link_flair_text), flair: f })
+      }
+    } catch {}
+    if (seen.size >= 4) break
+  }
+  return [...seen.values()]
+}
+
+/** Search sorts for a feed sort (search has no best, rising or controversial). */
+const SEARCH_SORT: Record<Sort, SearchSort> = { best: 'hot', hot: 'hot', new: 'new', rising: 'hot', top: 'top', controversial: 'comments' }
+
+/** A subreddit's posts with one flair, in (about) the feed's order. */
+export async function flairFeed(sr: string, flair: FlairChoice, sort: Sort, time: TimeRange | undefined, after?: string | null): Promise<Listing<Post>> {
+  const q = `flair_name:"${flair.query.replace(/"/g, '')}"`
+  const page = await searchPosts(q, { sr, sort: SEARCH_SORT[sort], time: sort === 'top' || sort === 'controversial' ? time : undefined, after, nsfw: true })
+  // Search matches loosely (and remembers flairs since removed); keep the posts that have it now.
+  const want = flair.flair.text.toLowerCase()
+  return { ...page, items: page.items.filter((p) => p.flair?.text.toLowerCase() === want) }
+}
+
 // ── Subreddits ───────────────────────────────────────────────────────────────────────────────
 
 export async function about(sr: string): Promise<Subreddit> {

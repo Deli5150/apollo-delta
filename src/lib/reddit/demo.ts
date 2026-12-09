@@ -174,6 +174,16 @@ function answer(url: string, form?: RedditRequest['form']): unknown {
   if (/^\/user\/[\w-]+\/trophies$/.test(p)) return { kind: 'TrophyList', data: { trophies: [] } }
   if ((m = p.match(/^\/user\/([\w-]+)\/(\w+)$/))) return listing(/^(overview|submitted|saved|upvoted)$/.test(m[2]) ? SEEDS.slice(0, 3).map((s) => ({ kind: 't3', data: postRaw(s) })) : [])
   if (p === '/api/user_data_by_account_ids') return {}
+  if ((m = p.match(/^\/r\/(\w+)\/api\/link_flair_v2$/))) {
+    const seen = new Map<string, string>()
+    for (const x of SEEDS) if (x.flair && x.sr.toLowerCase() === m[1].toLowerCase()) seen.set(x.flair[0], x.flair[1])
+    return [...seen].map(([text, bg], i) => ({ id: `f${i}`, text, type: 'text', background_color: bg, text_color: 'light' }))
+  }
+  if ((m = p.match(/^\/r\/(\w+)\/search$/))) {
+    const flair = (u.searchParams.get('q') ?? '').match(/^flair_name:"(.*)"$/)?.[1]?.toLowerCase()
+    const sr = m[1].toLowerCase()
+    return listing(SEEDS.filter((s) => s.sr.toLowerCase() === sr && (!flair || s.flair?.[0].toLowerCase() === flair)).map((s) => ({ kind: 't3', data: postRaw(s) })))
+  }
   if (p === '/search') {
     const q = (u.searchParams.get('q') ?? '').toLowerCase()
     return listing(SEEDS.filter((s) => s.title.toLowerCase().includes(q) || s.sr.toLowerCase().includes(q)).map((s) => ({ kind: 't3', data: postRaw(s) })))
