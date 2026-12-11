@@ -25,7 +25,8 @@ import About, { Wiki } from './src/screens/About'
 import Compose from './src/screens/Compose'
 import Gallery from './src/screens/Gallery'
 import Inbox, { checkUnread, Conversation, useUnread } from './src/screens/Inbox'
-import Posts, { FeedScreen } from './src/screens/Posts'
+import Posts, { FeedScreen, usePostsFeed } from './src/screens/Posts'
+import { refreshFeed } from './src/screens/Feed'
 import Search from './src/screens/Search'
 import Settings, { FeedbackScreen, SettingsPage, WhatsNew } from './src/screens/Settings'
 import SubredditsScreen from './src/screens/Subreddits'
@@ -89,9 +90,13 @@ function Tabs() {
   )
 }
 
-/** Picking a tab also closes the pages opened on top, back to the tab itself. */
+/**
+ * Picking a tab also closes the pages opened on top, back to the tab itself. Posts also refreshes
+ * its feed (your home feed, unless you picked another), user's request.
+ */
 function pickTab(t: TabKey) {
   useTab.getState().set(t)
+  if (t === 'posts') refreshFeed(usePostsFeed.getState().feed ?? useStore.getState().settings.defaultFeed)
   if (nav.isReady() && nav.canGoBack()) nav.dispatch(StackActions.popToTop())
 }
 

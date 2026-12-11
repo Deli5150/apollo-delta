@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12] - 2026-12-11
+
+- Tapping Posts refreshes your feed: it scrolls back to the top and loads the newest posts, every time. On desktop, clicking Home in the subreddit list while you're on it does the same. On Android, Mac and Windows.
+
 ## [1.0.11] - 2026-12-09
 
 - Search a subreddit from its top bar: a search button sits next to Sort on every subreddit, instead of Search This Feed in the ⋯ menu. On Android, Mac and Windows.

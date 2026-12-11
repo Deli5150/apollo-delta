@@ -8,7 +8,7 @@ import { useStore } from '../lib/store'
 import { go, type RootParams } from '../nav'
 import { IconButton, Screen } from '../ui/kit'
 import { colors } from '../ui/theme'
-import { Feed } from './Feed'
+import { Feed, refreshFeed } from './Feed'
 import { SubredditList } from './Subreddits'
 import { ThreadView } from './Thread'
 
@@ -55,7 +55,7 @@ export default function Posts() {
     <Screen style={{ flexDirection: 'row' }}>
       {roomForList && showList && (
         <View style={{ width: 250, borderRightWidth: 1, borderColor: colors.separator }}>
-          <SubredditList current={feed} onPick={(f) => usePostsFeed.setState({ feed: f })} />
+          <SubredditList current={feed} onPick={(f) => (f === feed ? refreshFeed(f) : usePostsFeed.setState({ feed: f }))} />
         </View>
       )}
       <View style={{ flex: 1 }}>

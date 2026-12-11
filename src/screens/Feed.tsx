@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { Image } from 'expo-image'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native'
+import { create } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 import { feedTitle, initialSort, isSubreddit, rememberSort, setSubscribed, SORTS, TIMES, useSubs } from '../lib/feeds'
 import { keep } from '../lib/filters'
@@ -114,6 +115,10 @@ function FlairBar({ flairs, selected, onPick }: { flairs: api.FlairChoice[]; sel
     </ScrollView>
   )
 }
+
+/** Asks an open feed to go back to the top and load fresh posts (tapping Posts or Home again). */
+const useRefreshAsk = create<{ feed: string; n: number }>(() => ({ feed: '', n: 0 }))
+export const refreshFeed = (feed: string) => useRefreshAsk.setState((s) => ({ feed, n: s.n + 1 }))
 
 interface FeedProps {
   feed: string
@@ -256,6 +261,18 @@ export function Feed({ feed, onOpen, selected, left, showBack }: FeedProps) {
     setRefreshing(true)
     await load(false)
   }
+
+  const refreshRef = useRef(refresh)
+  refreshRef.current = refresh
+  useEffect(
+    () =>
+      useRefreshAsk.subscribe((ask, prev) => {
+        if (ask.n === prev.n || ask.feed.toLowerCase() !== feed.toLowerCase()) return
+        list.current?.scrollToOffset({ offset: 0, animated: true })
+        void refreshRef.current()
+      }),
+    [feed]
+  )
 
   const open = useCallback(
     (p: Post) => {
