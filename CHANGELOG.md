@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.13] - 2026-12-17
+
+- Swipe gestures on Android: swipe in from the left on Home to pull out the subreddit list (it follows your finger), and swipe in from the right to go back.
+- Comment swipes, in two stages: swipe left to upvote, or further to reply; swipe right to downvote, or further to collapse. The comment slides over a coloured strip showing the action, with a tick of haptics at each stage. On desktop, swipe sideways with two fingers on a trackpad.
+- Settings → Gestures: choose what each swipe does (upvote, downvote, reply, save, collapse, share, more options or nothing), turn haptics off, and practise on a sample comment.
+- Desktop: a comment's vote and reply buttons no longer disappear as you move the mouse onto them, and the comment no longer jumps when they appear.
+
 ## [1.0.12] - 2026-12-11
 
 - Tapping Posts refreshes your feed: it scrolls back to the top and loads the newest posts, every time. On desktop, clicking Home in the subreddit list while you're on it does the same. On Android, Mac and Windows.

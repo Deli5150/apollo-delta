@@ -7,6 +7,7 @@ import type { Post } from '../lib/reddit/types'
 import { useStore } from '../lib/store'
 import { go, type RootParams } from '../nav'
 import { IconButton, Screen } from '../ui/kit'
+import { openDrawer } from '../ui/EdgeSwipes'
 import { colors } from '../ui/theme'
 import { Feed, refreshFeed } from './Feed'
 import { SubredditList } from './Subreddits'
@@ -50,7 +51,7 @@ export default function Posts() {
   const { feed: picked, showList } = usePostsFeed()
   const feed = picked ?? defaultFeed
   const roomForList = wide && width >= 1180
-  const toggle = <IconButton icon="list" label={showList ? 'Hide Subreddits' : 'Show Subreddits'} active={showList && roomForList} onPress={() => (roomForList ? usePostsFeed.setState({ showList: !showList }) : go('Subreddits'))} />
+  const toggle = <IconButton icon="list" label={showList ? 'Hide Subreddits' : 'Show Subreddits'} active={showList && roomForList} onPress={() => (roomForList ? usePostsFeed.setState({ showList: !showList }) : wide ? go('Subreddits') : openDrawer())} />
   return (
     <Screen style={{ flexDirection: 'row' }}>
       {roomForList && showList && (

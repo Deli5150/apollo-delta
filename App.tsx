@@ -38,6 +38,7 @@ import { BrowserSignInHost } from './src/ui/SignIn'
 import { WebSignInHost } from './src/ui/WebSignIn'
 import { PaneActive, useViewer } from './src/ui/media'
 import { Dock, Rail, TABS } from './src/ui/TabBar'
+import { closeDrawer, EdgeSwipes, SubredditDrawer, useDrawer } from './src/ui/EdgeSwipes'
 import { applyTheme, colors, setTextScale, themeKey } from './src/ui/theme'
 import { ErrorBoundary } from './src/ui/ErrorBoundary'
 import { ToastHost } from './src/ui/toast'
@@ -110,6 +111,7 @@ function useNoBackOut() {
   useEffect(() => {
     if (Platform.OS !== 'android') return
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (useDrawer.getState().open) return (closeDrawer(), true)
       if (nav.isReady() && nav.canGoBack()) return false
       const { tab, set } = useTab.getState()
       if (tab !== 'posts') set('posts')
@@ -133,9 +135,10 @@ function Shell({ children }: { children: React.ReactNode }) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
         <BlurTargetView ref={behind} style={{ flex: 1 }}>
-          {children}
+          <EdgeSwipes>{children}</EdgeSwipes>
         </BlurTargetView>
         {!viewing && !typing && <Dock tab={tab} onChange={pickTab} blurTarget={behind} />}
+        <SubredditDrawer />
       </View>
     )
   return (

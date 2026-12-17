@@ -9,6 +9,7 @@ import { loadData, saveData } from './storage'
 
 export type TextSize = 'small' | 'medium' | 'large' | 'xlarge'
 export type PostSize = 'large' | 'compact'
+export type CommentSwipe = 'none' | 'upvote' | 'downvote' | 'reply' | 'save' | 'collapse' | 'share' | 'menu'
 
 export interface Settings {
   theme: string
@@ -58,6 +59,14 @@ export interface Settings {
   unreadBadge: boolean
   checkUpdates: boolean
   appIcon: string
+  /** Gestures (phones; comment swipes also work with a trackpad on desktop). See src/ui/swipes.ts. */
+  swipeLeftEdge: 'subreddits' | 'none'
+  swipeRightEdge: 'back' | 'none'
+  swipeCommentLeft: CommentSwipe
+  swipeCommentLeftFar: CommentSwipe
+  swipeCommentRight: CommentSwipe
+  swipeCommentRightFar: CommentSwipe
+  swipeHaptics: boolean
   pixelPal: string
   openLinksInApp: boolean
   confirmVote: boolean
@@ -148,6 +157,13 @@ export const DEFAULT_SETTINGS: Settings = {
   inboxCheckMinutes: 5,
   unreadBadge: true,
   checkUpdates: true,
+  swipeLeftEdge: 'subreddits',
+  swipeRightEdge: 'back',
+  swipeCommentLeft: 'upvote',
+  swipeCommentLeftFar: 'reply',
+  swipeCommentRight: 'downvote',
+  swipeCommentRightFar: 'collapse',
+  swipeHaptics: true,
   appIcon: 'default',
   pixelPal: 'none',
   openLinksInApp: false,

@@ -314,12 +314,54 @@ async function screenshots(dir) {
     if (e.level === 'warning' || e.level === 'error') console.log(`[page ${e.level}] ${e.message}`)
   })
   await wait(4000)
+  let mouse = [0, 0]
   const steps = (process.env.DELTA_SHOT_STEPS || 'home:,library:Library,settings:Settings').split(',')
   for (const step of steps) {
     const [name, ...clicks] = step.split(':')
     for (const text of clicks.filter(Boolean)) {
       if (text.startsWith('!')) {
         await win.webContents.executeJavaScript(text.slice(1).replace(/%2C/g, ',').replace(/%3A/g, ':').replace(/%26/g, '&')).catch((e) => console.log(`[step failed] ${e.message}`))
+        await wait(900)
+        continue
+      }
+      // ^dx;n scrolls sideways at the mouse n times by dx (a trackpad's two-finger swipe), then
+      // stops, without the usual wait, so a test can shoot while it springs back if it likes.
+      if (text.startsWith('^')) {
+        // A third number keeps the fingers down (no movement) that many ms more, in the background.
+        const [dx, n, hold = 0] = text.slice(1).split(';').map(Number)
+        for (let i = 0; i < n; i++) {
+          win.webContents.sendInputEvent({ type: 'mouseWheel', x: mouse[0], y: mouse[1], deltaX: dx, deltaY: 0, canScroll: true })
+          await wait(16)
+        }
+        if (hold) {
+          const until = Date.now() + hold
+          void (async () => {
+            while (Date.now() < until) {
+              win.webContents.sendInputEvent({ type: 'mouseWheel', x: mouse[0], y: mouse[1], deltaX: dx > 0 ? 0.01 : -0.01, deltaY: 0, canScroll: true })
+              await wait(60)
+            }
+          })()
+        }
+        continue
+      }
+      // ~text or ~@aria-label moves the real mouse onto that element (the one nearest the mouse),
+      // ~x;y to a point in the window: for hover states.
+      if (text.startsWith('~')) {
+        const t = text.slice(1)
+        const at = /^\d+;\d+$/.test(t)
+          ? t.split(';').map(Number)
+          : await win.webContents.executeJavaScript(`(() => {
+              const t = ${JSON.stringify(t)}, [mx, my] = ${JSON.stringify(mouse)}
+              const els = t.startsWith('@') ? [...document.querySelectorAll('[aria-label=' + JSON.stringify(t.slice(1)) + ']')] : [...document.querySelectorAll('div,span')].filter((e) => e.childElementCount === 0 && e.textContent.trim() === t)
+              const c = els.filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect()).map((r) => [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)])
+              c.sort((a, b) => Math.hypot(a[0] - mx, a[1] - my) - Math.hypot(b[0] - mx, b[1] - my))
+              return c[0] ?? null
+            })()`)
+        if (!at) console.log(`[step failed] nothing to hover: ${t}`)
+        else {
+          mouse = at
+          win.webContents.sendInputEvent({ type: 'mouseMove', x: at[0], y: at[1] })
+        }
         await wait(900)
         continue
       }

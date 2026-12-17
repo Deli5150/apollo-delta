@@ -22,6 +22,8 @@ import { showMenu } from '../ui/overlays'
 import { summariesAvailable } from '../lib/summarizer'
 import { SummaryCard } from '../ui/SummaryCard'
 import { FlairPill, ScoreButton, Time } from '../ui/PostCard'
+import { SwipeRow } from '../ui/swipes'
+import type { CommentSwipe } from '../lib/store'
 import { colors, fs } from '../ui/theme'
 
 // A post and its comments.
@@ -96,12 +98,25 @@ const CommentRow = memo(function CommentRow({ row, isNew, avatar, op, onToggle, 
   const depthColor = colors.depth[(row.depth - 1 + colors.depth.length) % colors.depth.length]
   const authorColor = c.distinguished === 'moderator' ? colors.mod : c.distinguished === 'admin' ? colors.admin : c.author === op ? colors.accentHi : me && c.author.toLowerCase() === me.toLowerCase() ? colors.success : colors.text
   const translate = () => void toggleTranslation(c.name, c.body, s.target).catch(fail)
+  const swiped = (a: CommentSwipe) => {
+    if (a === 'upvote') void doVote(c, 1)
+    else if (a === 'downvote') void doVote(c, -1)
+    else if (a === 'reply') go('Compose', { mode: 'reply', parent: c.name, parentAuthor: c.author, postId })
+    else if (a === 'save') void doSave(c)
+    else if (a === 'collapse') onToggle(c)
+    else if (a === 'share') void share(redditUrl(c.permalink))
+    else if (a === 'menu') commentMenu(c, { postId, onTranslate: translate })
+  }
   return (
+    <SwipeRow onAction={swiped}>
     <Pressable
       onPress={() => onToggle(c)}
       onLongPress={() => commentMenu(c, { postId, onTranslate: translate })}
-      onHoverIn={() => setHover(true)}
-      onHoverOut={() => setHover(false)}
+      // Not onHoverIn/Out: react-native-web ends a Pressable's hover when the pointer moves onto a
+      // pressable inside it (a link, a picture, the buttons themselves), so the buttons vanished as
+      // you reached for them. Pointer enter/leave only fire at the row's own edges.
+      onPointerEnter={() => setHover(true)}
+      onPointerLeave={() => setHover(false)}
       style={{ flexDirection: 'row', backgroundColor: isNew ? colors.fresh : colors.card, paddingLeft: 10 + Math.max(0, row.depth - 1) * 12, borderTopWidth: row.depth === 0 ? 8 : 1, borderColor: row.depth === 0 ? colors.bg : colors.separator }}
     >
       {row.depth > 0 && <View style={{ width: 2, borderRadius: 1, backgroundColor: depthColor, marginVertical: 8, marginRight: 9 }} />}
@@ -126,8 +141,10 @@ const CommentRow = memo(function CommentRow({ row, isNew, avatar, op, onToggle, 
           {isNew && <Pill text="NEW" color={colors.onAccent} bg={colors.accent} small />}
           {row.collapsed && <Text style={{ color: colors.faint, fontSize: fs(12.5) }}>{row.hiddenCount ? `+${row.hiddenCount}` : ''}</Text>}
           <View style={{ flex: 1 }} />
-          {(hover || Platform.OS !== 'web') && !row.collapsed && (
-            <View style={{ flexDirection: 'row', gap: 0, marginVertical: -6 }}>
+          {!row.collapsed && (
+            // On desktop they're always laid out and only shown on hover, so the comment doesn't
+            // jump when they appear.
+            <View pointerEvents={hover || Platform.OS !== 'web' ? 'auto' : 'none'} style={{ flexDirection: 'row', gap: 0, marginVertical: -6, opacity: hover || Platform.OS !== 'web' ? 1 : 0 }}>
               <IconButton icon={c.likes === 1 ? 'arrow-up' : 'arrow-up-outline'} label="Upvote" size={17} color={c.likes === 1 ? colors.upvote : colors.dim} onPress={() => void doVote(c, 1)} />
               <IconButton icon={c.likes === -1 ? 'arrow-down' : 'arrow-down-outline'} label="Downvote" size={17} color={c.likes === -1 ? colors.downvote : colors.dim} onPress={() => void doVote(c, -1)} />
               <IconButton icon="arrow-undo-outline" label="Reply" size={17} color={colors.dim} onPress={() => go('Compose', { mode: 'reply', parent: c.name, parentAuthor: c.author, postId })} />
@@ -154,6 +171,7 @@ const CommentRow = memo(function CommentRow({ row, isNew, avatar, op, onToggle, 
           ))}
       </View>
     </Pressable>
+    </SwipeRow>
   )
 },
 // Rows are rebuilt on every change, but an unchanged comment keeps the same object: skip those.

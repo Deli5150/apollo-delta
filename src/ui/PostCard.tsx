@@ -171,7 +171,7 @@ export const PostCard = memo(function PostCard({ post: p0, showSubreddit, width,
   if (s.postSize === 'compact') {
     const thumb = s.showThumbs && (hasMedia(p) || p.isSelf) && <Thumb post={p} size={70} blurNsfw={p.nsfw && cover.nsfw} blurSpoiler={p.spoiler && cover.spoiler} onPress={() => (p.media.kind === 'link' || p.media.kind === 'youtube' || p.media.kind === 'none' ? (p.media.kind === 'none' ? open() : void openUrl(p.url)) : open())} />
     return (
-      <Pressable onPress={open} onHoverIn={() => setHover(true)} onHoverOut={() => setHover(false)} onLongPress={() => postMenu(p)} style={{ backgroundColor: bg, borderBottomWidth: 1, borderColor: colors.separator, paddingHorizontal: 14, paddingVertical: 10 }}>
+      <Pressable onPress={open} onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)} onLongPress={() => postMenu(p)} style={{ backgroundColor: bg, borderBottomWidth: 1, borderColor: colors.separator, paddingHorizontal: 14, paddingVertical: 10 }}>
         <View style={{ flexDirection: s.thumbSide === 'left' ? 'row' : 'row-reverse', gap: 12 }}>
           {thumb}
           <View style={{ flex: 1, gap: 5 }}>
@@ -189,7 +189,7 @@ export const PostCard = memo(function PostCard({ post: p0, showSubreddit, width,
   }
 
   return (
-    <Pressable onPress={open} onHoverIn={() => setHover(true)} onHoverOut={() => setHover(false)} onLongPress={() => postMenu(p)} style={{ backgroundColor: bg, borderBottomWidth: 8, borderColor: colors.bg, paddingTop: 12 }}>
+    <Pressable onPress={open} onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)} onLongPress={() => postMenu(p)} style={{ backgroundColor: bg, borderBottomWidth: 8, borderColor: colors.bg, paddingTop: 12 }}>
       <View style={{ paddingHorizontal: 14, gap: 6, paddingBottom: 10 }}>
         <Text style={{ color: titleColor, fontSize: fs(17), fontWeight: '600', lineHeight: fs(22.5) }}>{title}</Text>
         {(p.nsfw || p.spoiler || p.stickied || p.locked || (s.showFlair && p.flair)) && (

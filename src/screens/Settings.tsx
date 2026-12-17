@@ -28,6 +28,8 @@ import { colors, fs, THEMES } from '../ui/theme'
 import { ThingList } from '../ui/ThingList'
 import { startSignIn, useSignInBrowser } from '../ui/SignIn'
 import { toast } from '../ui/toast'
+import { SWIPE_ACTIONS, SwipeRow } from '../ui/swipes'
+import type { CommentSwipe } from '../lib/store'
 import { openUpdatePrompt } from '../ui/UpdatePrompt'
 import { COMMENT_SORTS } from './Thread'
 import { SearchView } from './Search'
@@ -74,6 +76,7 @@ export default function Settings() {
     ['icon', 'apps', '#ff6a2c', 'App Icon'],
     ['posts', 'albums', '#0a9cf5', 'Posts & Feeds'],
     ['comments', 'chatbubbles', '#1fbf8f', 'Comments'],
+    ['gestures', 'hand-left', '#ff9f0a', 'Gestures'],
     ['media', 'images', '#ff4f8b', 'Media'],
     ['filters', 'funnel', '#e5383b', 'Filters'],
     ['tags', 'eye-off', '#6b7080', 'Tag Filters'],
@@ -98,14 +101,14 @@ export default function Settings() {
         </Group>
         <Group>
           <Rows>
-            {items.slice(4, 11).map(([page, icon, color, title, value]) => (
+            {items.slice(4, 12).map(([page, icon, color, title, value]) => (
               <Row key={page} icon={icon} iconColor={color} title={title} value={value} onPress={() => go('SettingsPage', { page })} />
             ))}
           </Rows>
         </Group>
         <Group>
           <Rows>
-            {items.slice(11).map(([page, icon, color, title, value]) => (
+            {items.slice(12).map(([page, icon, color, title, value]) => (
               <Row key={page} icon={icon} iconColor={color} title={title} value={value} onPress={() => go('SettingsPage', { page })} />
             ))}
           </Rows>
@@ -394,6 +397,51 @@ function IconPackPage({ pack }: { pack: string }) {
           </IconCard>
         ))}
       </Grid>
+    </Page>
+  )
+}
+
+const SWIPE_CHOICES = (Object.keys(SWIPE_ACTIONS) as CommentSwipe[]).map((value) => ({ value, label: SWIPE_ACTIONS[value].label }))
+
+function GesturesPage() {
+  const [left, setLeft] = useSetting('swipeLeftEdge')
+  const [right, setRight] = useSetting('swipeRightEdge')
+  const [l1, setL1] = useSetting('swipeCommentLeft')
+  const [l2, setL2] = useSetting('swipeCommentLeftFar')
+  const [r1, setR1] = useSetting('swipeCommentRight')
+  const [r2, setR2] = useSetting('swipeCommentRightFar')
+  const phone = Platform.OS !== 'web'
+  return (
+    <Page>
+      {phone && (
+        <Group title="Page Swipes" footer="Start the swipe a finger's width in from the edge: Android's own back gesture uses the very edge.">
+          <Rows>
+            {[
+              <Choice key="l" title="Swipe In from the Left" sub="On Home" value={left} onChange={setLeft} options={[{ value: 'subreddits', label: 'Subreddits' }, { value: 'none', label: 'Nothing' }]} />,
+              <Choice key="r" title="Swipe In from the Right" value={right} onChange={setRight} options={[{ value: 'back', label: 'Go Back' }, { value: 'none', label: 'Nothing' }]} />
+            ]}
+          </Rows>
+        </Group>
+      )}
+      <Group title="Comment Swipes" footer={phone ? 'Swipe a little for the first action, or keep going for the second. Start in the middle of the comment.' : 'Swipe sideways with two fingers on a trackpad: a little for the first action, further for the second.'}>
+        <Rows>
+          {[
+            <Choice key="l1" title="Swipe Left" value={l1} onChange={setL1} options={SWIPE_CHOICES} />,
+            <Choice key="l2" title="Swipe Left Further" value={l2} onChange={setL2} options={SWIPE_CHOICES} />,
+            <Choice key="r1" title="Swipe Right" value={r1} onChange={setR1} options={SWIPE_CHOICES} />,
+            <Choice key="r2" title="Swipe Right Further" value={r2} onChange={setR2} options={SWIPE_CHOICES} />,
+            phone ? <Toggle key="h" k="swipeHaptics" title="Haptic Feedback" /> : null
+          ]}
+        </Rows>
+      </Group>
+      <Group title="Try It">
+        <SwipeRow onAction={(a) => toast(a === 'none' ? 'Nothing' : SWIPE_ACTIONS[a].label)}>
+          <View style={{ backgroundColor: colors.card, paddingHorizontal: 16, paddingVertical: 14, gap: 4 }}>
+            <Text style={{ color: colors.text, fontWeight: '700', fontSize: fs(13) }}>practice_comment</Text>
+            <Text style={{ color: colors.text, fontSize: fs(14.5) }}>Swipe me left or right. Nothing is sent to Reddit.</Text>
+          </View>
+        </SwipeRow>
+      </Group>
     </Page>
   )
 }
@@ -837,6 +885,7 @@ const TITLES: Record<string, string> = {
   icon: 'App Icon',
   posts: 'Posts & Feeds',
   comments: 'Comments',
+  gestures: 'Gestures',
   media: 'Media',
   filters: 'Filters',
   tags: 'Tag Filters',
@@ -856,6 +905,7 @@ const PAGES: Record<string, () => ReactNode> = {
   icon: AppIconPage,
   posts: PostsPage,
   comments: CommentsPage,
+  gestures: GesturesPage,
   media: MediaPage,
   filters: FiltersPage,
   tags: TagsPage,

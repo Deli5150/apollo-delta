@@ -2,6 +2,15 @@
 
 export const CHANGELOG: Array<{ version: string; date: string; notes: string[] }> = [
   {
+    version: '1.0.13',
+    date: 'December 2026',
+    notes: [
+      'Swipe in from the left on Home for your subreddits, and from the right to go back.',
+      'Swipe comments: left to upvote (further to reply), right to downvote (further to collapse). Change them in Settings → Gestures.',
+      'Desktop: a comment’s buttons stay put while you reach for them.'
+    ]
+  },
+  {
     version: '1.0.12',
     date: 'December 2026',
     notes: ['Tapping Posts takes your feed back to the top and loads the newest posts.']
