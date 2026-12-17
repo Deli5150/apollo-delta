@@ -130,6 +130,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   const tab = useTab((s) => s.tab)
   const viewing = useViewer((s) => Boolean(s.open))
   const typing = useKeyboard((s) => s.shown)
+  const drawerOut = useDrawer((s) => s.showing)
   const behind = useRef<ComponentRef<typeof View>>(null)
   if (!wide)
     return (
@@ -137,7 +138,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         <BlurTargetView ref={behind} style={{ flex: 1 }}>
           <EdgeSwipes>{children}</EdgeSwipes>
         </BlurTargetView>
-        {!viewing && !typing && <Dock tab={tab} onChange={pickTab} blurTarget={behind} />}
+        {!viewing && !typing && !drawerOut && <Dock tab={tab} onChange={pickTab} blurTarget={behind} />}
         <SubredditDrawer />
       </View>
     )

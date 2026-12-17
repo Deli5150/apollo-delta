@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.14] - 2026-12-17
+
+- Opening your subreddits is easier on Android: swipe right from anywhere on Home, not just near the edge. A quarter of the way out (or a quick flick) opens it.
+- The subreddit drawer opens more smoothly: it's ready before you swipe, slides as one layer, and videos behind it pause while it's out.
+- Swiping on a gallery in the feed still flips through its pictures.
+- Full-screen pictures: tap a picture in the viewer to hide the buttons, post bar and status bar; tap again to bring them back. On desktop, use the new Full Screen button.
+
 ## [1.0.13] - 2026-12-17
 
 - Swipe gestures on Android: swipe in from the left on Home to pull out the subreddit list (it follows your finger), and swipe in from the right to go back.

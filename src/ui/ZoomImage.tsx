@@ -5,7 +5,8 @@ import Animated, { useAnimatedStyle, useSharedValue, withDecay, withSpring, with
 import { scheduleOnRN } from 'react-native-worklets'
 
 // Phones: a picture in the media viewer you can pinch to zoom (1×–6×), drag around once zoomed,
-// and double-tap to zoom in on a spot (or back out). A tap beside the picture closes the viewer.
+// and double-tap to zoom in on a spot (or back out). A tap beside the picture closes the viewer;
+// a tap on it hides the viewer's controls for a clean full-screen view (or brings them back).
 // Unzoomed, a sideways swipe goes to the previous or next picture (or post), the picture following
 // your finger on the way.
 // The gestures run on the UI thread, so zooming stays smooth while the app is busy.
@@ -18,7 +19,7 @@ export const TAP_SLOP = 12
 const SWIPE_DISTANCE = 70
 const SWIPE_VELOCITY = 650
 
-export function ZoomImage({ uri, width, height, stageW, stageH, onClose, onLoad, onSwipe }: { uri: string; width: number; height: number; stageW: number; stageH: number; onClose: () => void; onLoad?: (e: ImageLoadEventData) => void; onSwipe?: (d: 1 | -1) => void }) {
+export function ZoomImage({ uri, width, height, stageW, stageH, onClose, onLoad, onSwipe, onTap }: { uri: string; width: number; height: number; stageW: number; stageH: number; onClose: () => void; onLoad?: (e: ImageLoadEventData) => void; onSwipe?: (d: 1 | -1) => void; onTap?: () => void }) {
   const scale = useSharedValue(1)
   const tx = useSharedValue(0)
   const ty = useSharedValue(0)
@@ -109,21 +110,10 @@ export function ZoomImage({ uri, width, height, stageW, stageH, onClose, onLoad,
     }
   })
 
-  const tap = useTapGesture({
-    // Only a real tap closes: a quick swipe over the dark bands used to count as one (issue #11).
-    maxDistance: TAP_SLOP,
-    onActivate: (e) => {
-      'worklet'
-      // Outside the picture (as it's zoomed and moved now): close.
-      const z = size.value
-      const dx = Math.abs(e.x - z.W / 2 - tx.value)
-      const dy = Math.abs(e.y - z.H / 2 - ty.value)
-      if (dx > (z.w * scale.value) / 2 || dy > (z.h * scale.value) / 2) scheduleOnRN(onClose)
-    }
-  })
-
   const doubleTap = useTapGesture({
     numberOfTaps: 2,
+    // Quick, so a single tap (which waits to see if it's a double) answers quickly too.
+    maxDelay: 300,
     maxDistance: TAP_SLOP,
     onActivate: (e) => {
       'worklet'
@@ -140,6 +130,22 @@ export function ZoomImage({ uri, width, height, stageW, stageH, onClose, onLoad,
       scale.value = withTiming(s, { duration: 240 })
       tx.value = withTiming(clamp(-fx * (s - 1), m.x), { duration: 240 })
       ty.value = withTiming(clamp(-fy * (s - 1), m.y), { duration: 240 })
+    }
+  })
+
+  const tap = useTapGesture({
+    // Only a real tap closes: a quick swipe over the dark bands used to count as one (issue #11).
+    maxDistance: TAP_SLOP,
+    // A double tap zooms; only a lone tap closes or hides the controls.
+    requireToFail: doubleTap,
+    onActivate: (e) => {
+      'worklet'
+      // Outside the picture (as it's zoomed and moved now): close. On it: hide or show the controls.
+      const z = size.value
+      const dx = Math.abs(e.x - z.W / 2 - tx.value)
+      const dy = Math.abs(e.y - z.H / 2 - ty.value)
+      if (dx > (z.w * scale.value) / 2 || dy > (z.h * scale.value) / 2) scheduleOnRN(onClose)
+      else if (onTap) scheduleOnRN(onTap)
     }
   })
 

@@ -2,6 +2,14 @@
 
 export const CHANGELOG: Array<{ version: string; date: string; notes: string[] }> = [
   {
+    version: '1.0.14',
+    date: 'December 2026',
+    notes: [
+      'Swipe right from anywhere on Home to open your subreddits, and it slides out more smoothly.',
+      'Tap a picture in the viewer to hide everything else for a clean full-screen view.'
+    ]
+  },
+  {
     version: '1.0.13',
     date: 'December 2026',
     notes: [

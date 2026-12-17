@@ -414,10 +414,10 @@ function GesturesPage() {
   return (
     <Page>
       {phone && (
-        <Group title="Page Swipes" footer="Start the swipe a finger's width in from the edge: Android's own back gesture uses the very edge.">
+        <Group title="Page Swipes" footer="Going back starts a finger's width in from the right edge: Android's own back gesture uses the very edge.">
           <Rows>
             {[
-              <Choice key="l" title="Swipe In from the Left" sub="On Home" value={left} onChange={setLeft} options={[{ value: 'subreddits', label: 'Subreddits' }, { value: 'none', label: 'Nothing' }]} />,
+              <Choice key="l" title="Swipe Right on Home" sub="From anywhere on the page" value={left} onChange={setLeft} options={[{ value: 'subreddits', label: 'Subreddits' }, { value: 'none', label: 'Nothing' }]} />,
               <Choice key="r" title="Swipe In from the Right" value={right} onChange={setRight} options={[{ value: 'back', label: 'Go Back' }, { value: 'none', label: 'Nothing' }]} />
             ]}
           </Rows>

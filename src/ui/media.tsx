@@ -2,7 +2,10 @@ import { Ionicons } from '@expo/vector-icons'
 import { Image } from 'expo-image'
 import { NavigationContext } from '@react-navigation/native'
 import { createContext, memo, useContext, useEffect, useRef, useState } from 'react'
-import { Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native'
+import { Platform, Pressable, Text, View, useWindowDimensions } from 'react-native'
+// RNGH's ScrollView, so a gallery strip can take a sideways swipe before Home's drawer swipe does.
+import { ScrollView } from 'react-native-gesture-handler'
+import { HomeSwipe, useDrawer } from './homeSwipe'
 import { create } from 'zustand'
 import { linkPreview } from '../lib/preview'
 import type { LinkPreview } from '../lib/storage'
@@ -108,7 +111,9 @@ export function useMayPlay(name: string): boolean {
   const pane = useContext(PaneActive)
   const focused = useScreenFocused()
   const viewing = useViewer((s) => Boolean(s.open))
-  return visible && pane && focused && !viewing
+  // Videos pause while the subreddit drawer is out (it covers them, and the swipe stays smooth).
+  const drawer = useDrawer((s) => s.showing)
+  return visible && pane && focused && !viewing && !drawer
 }
 
 export function openViewer(items: ViewerItem[], index = 0, post?: Post, sequence?: ViewerSequence): void {
@@ -248,12 +253,14 @@ function Gallery({ items, width, maxHeight, onOpen, blur }: { items: MediaImage[
   const first = items[0]
   const h = Math.min(maxHeight, width / ratio(first.width, first.height))
   const go = (i: number) => strip.current?.scrollTo({ x: i * width, animated: true })
+  const homeSwipe = useContext(HomeSwipe)
   return (
     <View style={{ width, height: h }}>
       <ScrollView
         ref={strip}
         horizontal
         pagingEnabled
+        block={homeSwipe}
         showsHorizontalScrollIndicator={false}
         onScroll={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}
         scrollEventThrottle={32}

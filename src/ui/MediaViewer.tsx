@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { Image } from 'expo-image'
 import * as ScreenOrientation from 'expo-screen-orientation'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Animated, Easing, Modal, PanResponder, Platform, Pressable, Text, View, useWindowDimensions } from 'react-native'
+import { Animated, Easing, Modal, PanResponder, Platform, Pressable, StatusBar, Text, View, useWindowDimensions } from 'react-native'
 import { GestureDetector, GestureHandlerRootView, useExclusiveGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler'
 import { scheduleOnRN } from 'react-native-worklets'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -21,7 +21,9 @@ import { TAP_SLOP, ZoomImage } from './ZoomImage'
 // The full-screen media viewer: pictures (pinch or double-tap to zoom on phones, click on desktop; tap around to close), galleries (arrow keys / buttons),
 // videos with controls; save, copy, open the post's comments (from Gallery View, in a panel at the
 // right that follows the arrow keys from post to post). Phones swipe sideways instead of the arrows,
-// can turn sideways while it's open, and share the post or the picture/video itself.
+// can turn sideways while it's open, and share the post or the picture/video itself. Tapping a
+// picture hides the controls (and the status bar) for a clean full-screen view; tap again for them.
+// On desktop the Full Screen button does that, and a click anywhere brings them back.
 
 export function MediaViewerHost() {
   const open = useViewer((s) => s.open)
@@ -42,6 +44,16 @@ export function MediaViewerHost() {
   const [box, setBox] = useState<{ w: number; h: number } | null>(null)
   // Phones: the Share choices (the post, or the picture/video itself).
   const [sharing, setSharing] = useState(false)
+  // The controls (counter, buttons, post bar, caption): hidden by a tap on the picture.
+  const [chrome, setChrome] = useState(true)
+  const fade = useRef(new Animated.Value(1)).current
+  const toggleChrome = useCallback(() => {
+    setSharing(false)
+    setChrome((c) => !c)
+  }, [])
+  useEffect(() => {
+    Animated.timing(fade, { toValue: chrome ? 1 : 0, duration: 180, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' }).start()
+  }, [chrome, fade])
   // Phones turn sideways only while the viewer is open; the rest of the app stays upright.
   useEffect(() => {
     if (Platform.OS === 'web') return
@@ -57,6 +69,7 @@ export function MediaViewerHost() {
     drag.setValue(0)
     setZoom(false)
     setSharing(false)
+    setChrome(true)
   }, [open, slide, drag])
   useEffect(() => {
     if (comments) {
@@ -157,6 +170,7 @@ export function MediaViewerHost() {
     <Modal visible transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => (comments ? setComments(false) : close())}>
       {/* A modal is its own view tree on Android: gestures need their own root inside it. */}
       <GestureHandlerRootView style={{ flex: 1 }}>
+      {phone && <StatusBar hidden={!chrome} showHideTransition="fade" animated />}
       <View onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })} style={{ flex: 1, flexDirection: 'row', backgroundColor: phone ? '#000' : 'rgba(0,0,0,0.94)' }}>
       <View style={{ width: stageW, height: H }}>
         {phone ? (
@@ -166,7 +180,7 @@ export function MediaViewerHost() {
         )}
         <View pointerEvents="box-none" style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           {item.kind === 'image' && phone ? (
-            <ZoomImage key={item.url} uri={item.url} {...fitted(item, loaded, room.w, room.h)} stageW={stageW} stageH={H} onClose={close} onSwipe={swipe} onLoad={(e) => setLoaded({ url: item.url, w: e.source.width, h: e.source.height })} />
+            <ZoomImage key={item.url} uri={item.url} {...fitted(item, loaded, room.w, room.h)} stageW={stageW} stageH={H} onClose={close} onSwipe={swipe} onLoad={(e) => setLoaded({ url: item.url, w: e.source.width, h: e.source.height })} onTap={toggleChrome} />
           ) : item.kind === 'image' ? (
             <Pressable onPress={() => setZoom((z) => !z)} style={{ ...(zoom ? { width: stageW, height: H } : fitted(item, loaded, room.w, room.h)), ...(Platform.OS === 'web' ? ({ cursor: zoom ? 'zoom-out' : 'zoom-in' } as object) : {}) }}>
               <Image source={{ uri: item.url }} style={{ width: '100%', height: '100%' }} contentFit={zoom ? 'cover' : 'contain'} allowDownscaling={false} transition={100} onLoad={(e) => setLoaded({ url: item.url, w: e.source.width, h: e.source.height })} />
@@ -181,6 +195,7 @@ export function MediaViewerHost() {
             </View>
           )}
         </View>
+        <Animated.View pointerEvents={chrome ? 'box-none' : 'none'} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: fade }}>
         {item.kind === 'image' && item.caption && (
           <View pointerEvents="none" style={{ position: 'absolute', bottom: bottom + (post ? 76 : 0) + 10, left: 20, right: 20, alignItems: 'center' }}>
             <Text style={{ color: '#fff', fontSize: 14, backgroundColor: 'rgba(0,0,0,0.6)', padding: 8, borderRadius: 8 }}>{item.caption}</Text>
@@ -200,6 +215,7 @@ export function MediaViewerHost() {
           {desktop && item.kind === 'image' && <Tool icon="copy-outline" label="Copy Image" onPress={() => (desktop!.copyImage(url), toast('Image copied'))} />}
           {phone && <Tool icon="share-outline" label="Share" onPress={() => setSharing((v) => !v)} />}
           <Tool icon="link-outline" label="Copy Link" onPress={() => void copy(url)} />
+          {!phone && item.kind === 'image' && <Tool icon="expand-outline" label="Full Screen" onPress={toggleChrome} />}
           {/* Phones open the comments from the post bar at the bottom; the corner has Share instead. */}
           {!phone && inGallery && post && <Tool icon={comments ? 'chatbubbles' : 'chatbubbles-outline'} label={comments ? 'Hide Comments' : 'Show Comments'} onPress={openComments} />}
           <Tool icon="close" label="Close" onPress={close} />
@@ -230,6 +246,9 @@ export function MediaViewerHost() {
             <Ionicons name={comments ? (besides ? 'chevron-forward' : 'chevron-down') : 'chatbubbles-outline'} size={20} color={colors.accentHi} />
           </Pressable>
         )}
+        </Animated.View>
+        {/* Desktop, controls hidden: a click anywhere brings them back (instead of zooming or closing). */}
+        {!phone && !chrome && <Pressable accessibilityLabel="Show Controls" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onPress={toggleChrome} />}
       </View>
       {panelOpen && post && besides && (
         <Animated.View
