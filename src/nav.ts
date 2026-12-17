@@ -4,6 +4,8 @@ import type { Message, Post } from './lib/reddit/types'
 import { desktop } from './lib/storage'
 import { transport, useSession } from './lib/reddit/transport'
 import { openViewer } from './ui/media'
+import { youTubeId } from './lib/reddit/parse'
+import { useStore } from './lib/store'
 import { toast } from './ui/toast'
 
 export type ComposeParams =
@@ -112,6 +114,9 @@ export async function openUrl(url: string, fromOutside = false): Promise<void> {
     if (fromOutside) return toast("Couldn't open that link")
     return openExternal(url)
   }
+  // YouTube plays in the viewer (unless you'd rather it open in the YouTube app).
+  const yt = youTubeId(url)
+  if (yt && useStore.getState().settings.youTubeInApp) return openViewer([{ kind: 'youtube', id: yt.id, start: yt.start }])
   if (IMAGE.test(url)) {
     if (/\.gif(\?|$)/i.test(url) && /i\.imgur\.com/.test(url)) return openViewer([{ kind: 'video', mp4: url.replace(/\.gif.*$/, '.mp4') }])
     return openViewer([{ kind: 'image', url }])

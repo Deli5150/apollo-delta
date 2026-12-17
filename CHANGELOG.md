@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.15] - 2026-12-17
+
+- YouTube videos play inside Apollo Delta instead of sending you to the browser: tap a YouTube post to play it right in the feed or on the post, with YouTube's own player (sound, captions, full screen).
+- YouTube links in comments and link posts open in the full-screen viewer, starting at the link's timestamp. Share sends the video's link.
+- Links inside the player (the channel, "Watch on YouTube") open in the YouTube app or your browser, and a video stops when you scroll past it or open something else.
+- Prefer the YouTube app? Turn off Settings → Media → Play YouTube in Apollo Delta.
+- Desktop: fixed YouTube's "Error 153" (video player configuration error).
+
 ## [1.0.14] - 2026-12-17
 
 - Opening your subreddits is easier on Android: swipe right from anywhere on Home, not just near the edge. A quarter of the way out (or a quick flick) opens it.

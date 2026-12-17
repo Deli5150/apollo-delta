@@ -67,6 +67,8 @@ export interface Settings {
   swipeCommentRight: CommentSwipe
   swipeCommentRightFar: CommentSwipe
   swipeHaptics: boolean
+  /** YouTube videos play in the app (in the post, or the viewer for links); off: the YouTube app or browser. */
+  youTubeInApp: boolean
   pixelPal: string
   openLinksInApp: boolean
   confirmVote: boolean
@@ -164,6 +166,7 @@ export const DEFAULT_SETTINGS: Settings = {
   swipeCommentRight: 'downvote',
   swipeCommentRightFar: 'collapse',
   swipeHaptics: true,
+  youTubeInApp: true,
   appIcon: 'default',
   pixelPal: 'none',
   openLinksInApp: false,

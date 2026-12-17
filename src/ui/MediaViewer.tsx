@@ -12,7 +12,8 @@ import { go, nav } from '../nav'
 import { ThreadView } from '../screens/Thread'
 import { copy, fail, saveMedia, share, shareMedia } from './actions'
 import type { Post } from '../lib/reddit/types'
-import { saveTarget, useViewer, viewerItems, type ViewerItem } from './media'
+import { saveTarget, useViewer, viewerItems, youTubeWatchUrl, type ViewerItem } from './media'
+import { YouTube } from './YouTube'
 import { colors } from './theme'
 import { toast, ToastHost } from './toast'
 import { Video } from './Video'
@@ -138,10 +139,11 @@ export function MediaViewerHost() {
     return () => window.removeEventListener('keydown', onKey)
   })
   if (!open || !item) return null
-  const url = item.kind === 'image' ? item.url : (item.mp4 ?? item.hls ?? '')
+  const url = item.kind === 'image' ? item.url : item.kind === 'youtube' ? youTubeWatchUrl(item.id, item.start) : (item.mp4 ?? item.hls ?? '')
   // What Save and Share take: the GIF itself for a GIF (shown as its MP4), else what's shown.
-  const saving = saveTarget(item) ?? { url, kind: item.kind }
-  const noun = saving.kind === 'gif' ? 'GIF' : saving.kind === 'video' ? 'Video' : 'Picture'
+  // YouTube videos can't be saved: Share sends their link.
+  const saving = saveTarget(item) ?? (item.kind === 'youtube' ? null : { url, kind: item.kind })
+  const noun = saving?.kind === 'gif' ? 'GIF' : saving?.kind === 'video' ? 'Video' : 'Picture'
   const phone = Platform.OS !== 'web'
   // The stage as laid out (on phones it runs under the status and navigation bars).
   const W = box?.w ?? width
@@ -185,6 +187,11 @@ export function MediaViewerHost() {
             <Pressable onPress={() => setZoom((z) => !z)} style={{ ...(zoom ? { width: stageW, height: H } : fitted(item, loaded, room.w, room.h)), ...(Platform.OS === 'web' ? ({ cursor: zoom ? 'zoom-out' : 'zoom-in' } as object) : {}) }}>
               <Image source={{ uri: item.url }} style={{ width: '100%', height: '100%' }} contentFit={zoom ? 'cover' : 'contain'} allowDownscaling={false} transition={100} onLoad={(e) => setLoaded({ url: item.url, w: e.source.width, h: e.source.height })} />
             </Pressable>
+          ) : item.kind === 'youtube' ? (
+            // 16:9, as big as fits between the buttons and the post bar.
+            <View style={youTubeBox(room.w, phone ? H - top - 52 - (post ? bottom + 76 : bottom) : room.h)} onStartShouldSetResponder={() => true}>
+              <YouTube key={item.id} id={item.id} start={item.start} />
+            </View>
           ) : phone ? (
             <SwipeArea onSwipe={swipe} style={{ position: 'absolute', left: 0, right: 0, top: top + 52, bottom: post ? bottom + 76 : bottom }}>
               <Video hls={item.hls} mp4={item.mp4} poster={item.poster} autoPlay muted={false} loop controls />
@@ -211,7 +218,7 @@ export function MediaViewerHost() {
           </Text>
         )}
         <View style={{ position: 'absolute', top, right: 10, flexDirection: 'row', gap: 4 }}>
-          {desktop && <Tool icon="download-outline" label={`Save ${noun}`} onPress={() => void saveMedia(saving.url, saving.kind)} />}
+          {desktop && saving && <Tool icon="download-outline" label={`Save ${noun}`} onPress={() => void saveMedia(saving.url, saving.kind)} />}
           {desktop && item.kind === 'image' && <Tool icon="copy-outline" label="Copy Image" onPress={() => (desktop!.copyImage(url), toast('Image copied'))} />}
           {phone && <Tool icon="share-outline" label="Share" onPress={() => setSharing((v) => !v)} />}
           <Tool icon="link-outline" label="Copy Link" onPress={() => void copy(url)} />
@@ -228,9 +235,15 @@ export function MediaViewerHost() {
                 <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.08)' }} />
               </>
             )}
-            <ShareChoice icon={saving.kind === 'video' ? 'videocam-outline' : 'image-outline'} label={`Share ${noun}`} onPress={() => (setSharing(false), void shareMedia(saving.url, saving.kind))} />
-            <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.08)' }} />
-            <ShareChoice icon="download-outline" label={`Save ${noun}`} onPress={() => (setSharing(false), void saveMedia(saving.url, saving.kind))} />
+            {saving ? (
+              <>
+                <ShareChoice icon={saving.kind === 'video' ? 'videocam-outline' : 'image-outline'} label={`Share ${noun}`} onPress={() => (setSharing(false), void shareMedia(saving.url, saving.kind))} />
+                <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.08)' }} />
+                <ShareChoice icon="download-outline" label={`Save ${noun}`} onPress={() => (setSharing(false), void saveMedia(saving.url, saving.kind))} />
+              </>
+            ) : (
+              <ShareChoice icon="logo-youtube" label="Share Video Link" onPress={() => (setSharing(false), void share(url))} />
+            )}
           </View>
         )}
         {post && (
@@ -302,6 +315,12 @@ export function MediaViewerHost() {
       </GestureHandlerRootView>
     </Modal>
   )
+}
+
+/** A 16:9 player as big as fits in w×h. */
+function youTubeBox(w: number, h: number) {
+  const width = Math.min(w, (h * 16) / 9)
+  return { width, height: (width * 9) / 16, backgroundColor: '#000' }
 }
 
 /** The box a picture fills inside `w`×`h` without cropping, so the dark bands around it close the viewer. */

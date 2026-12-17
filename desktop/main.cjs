@@ -30,16 +30,15 @@ let tray = null
 // YouTube's embed refuses to play without a Referer, and pages on app:// don't send one: give its
 // requests the app's website instead. Reddit's media hosts get reddit.com, as in a browser.
 function fixReferers() {
-  const urls = ['https://www.youtube-nocookie.com/*', 'https://www.youtube.com/*']
-  session.defaultSession.webRequest.onBeforeSendHeaders({ urls }, (details, callback) => {
-    const headers = details.requestHeaders
-    if (!headers.Referer || headers.Referer.startsWith('app://')) headers.Referer = 'https://deli5150.github.io/apollo-delta/'
-    callback({ requestHeaders: headers })
-  })
+  // One listener: Electron keeps only the last onBeforeSendHeaders per session, so a second call
+  // would silently drop the first (that's how YouTube lost its Referer: "Error 153").
+  const youTube = ['https://www.youtube-nocookie.com/*', 'https://www.youtube.com/*']
   const media = ['https://*.redd.it/*', 'https://*.redditmedia.com/*', 'https://*.redditstatic.com/*', 'https://*.imgur.com/*']
-  session.defaultSession.webRequest.onBeforeSendHeaders({ urls: media }, (details, callback) => {
+  session.defaultSession.webRequest.onBeforeSendHeaders({ urls: [...youTube, ...media] }, (details, callback) => {
     const headers = details.requestHeaders
-    if (!headers.Referer || headers.Referer.startsWith('app://')) headers.Referer = 'https://www.reddit.com/'
+    if (!headers.Referer || headers.Referer.startsWith('app://')) {
+      headers.Referer = /^https:\/\/www\.youtube(-nocookie)?\.com\//.test(details.url) ? 'https://deli5150.github.io/apollo-delta/' : 'https://www.reddit.com/'
+    }
     callback({ requestHeaders: headers })
   })
 }

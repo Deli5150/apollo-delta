@@ -13,6 +13,8 @@ import { isGifFile } from '../lib/reddit/parse'
 import type { Media, MediaImage, Post } from '../lib/reddit/types'
 import { colors, fs, hexA } from './theme'
 import { Video } from './Video'
+import { YouTube } from './YouTube'
+import { useStore } from '../lib/store'
 
 // Pictures, galleries, videos and link cards in feeds and posts, and the full-screen viewer.
 
@@ -27,12 +29,15 @@ const ratio = (w?: number, h?: number) => (w && h ? Math.min(Math.max(w / h, 0.5
 // ── Full-screen viewer ───────────────────────────────────────────────────────────────────────
 
 /** A video's `gif` is the GIF it was made from (GIFs play as MP4s), which Save GIF takes. */
-export type ViewerItem = { kind: 'image'; url: string; caption?: string; width?: number; height?: number } | { kind: 'video'; hls?: string; mp4?: string; poster?: string; gif?: string }
+export type ViewerItem = { kind: 'image'; url: string; caption?: string; width?: number; height?: number } | { kind: 'video'; hls?: string; mp4?: string; poster?: string; gif?: string } | { kind: 'youtube'; id: string; start?: number }
+
+export const youTubeWatchUrl = (id: string, start?: number) => `https://www.youtube.com/watch?v=${id}${start ? `&t=${start}` : ''}`
 
 export type SaveKind = 'image' | 'gif' | 'video'
 
 /** What Save and Share take from a viewer item: the GIF itself when there is one, else the picture or the video. */
 export function saveTarget(item: ViewerItem): { url: string; kind: SaveKind } | null {
+  if (item.kind === 'youtube') return null
   if (item.kind === 'image') return { url: item.url, kind: isGifFile(item.url) ? 'gif' : 'image' }
   if (item.gif) return { url: item.gif, kind: 'gif' }
   return item.mp4 || item.hls ? { url: (item.mp4 ?? item.hls)!, kind: 'video' } : null
@@ -309,10 +314,17 @@ export interface PostMediaProps {
 export const PostMedia = memo(function PostMedia({ post, width, maxHeight = 640, autoplay, muted, blurNsfw, blurSpoiler, richLinks, onLink, full }: PostMediaProps) {
   const m = post.crosspost && post.media.kind === 'none' ? post.crosspost.media : post.media
   const [revealed, setRevealed] = useState(false)
+  // YouTube: the thumbnail until you tap it, then YouTube's player in its place.
+  const [playing, setPlaying] = useState(false)
+  const ytInApp = useStore((s) => s.settings.youTubeInApp)
   const covered = !revealed && ((post.nsfw && blurNsfw) || (post.spoiler && blurSpoiler))
   const label = post.nsfw ? 'NSFW' : 'Spoiler'
   const open = (i = 0) => openViewer(viewerItems(m), i, post)
   const play = useMayPlay(post.name)
+  // A YouTube player stops (back to its thumbnail) once it scrolls away or you open something else.
+  useEffect(() => {
+    if (!play) setPlaying(false)
+  }, [play])
   autoplay = (autoplay ?? true) && play
   const box = (w?: number, h?: number) => ({ width, height: Math.min(maxHeight, width / ratio(w, h)), backgroundColor: '#000', overflow: 'hidden' as const })
 
@@ -371,8 +383,15 @@ export const PostMedia = memo(function PostMedia({ post, width, maxHeight = 640,
     }
     case 'youtube': {
       const thumb = m.poster ?? `https://i.ytimg.com/vi/${m.id}/hqdefault.jpg`
+      if (playing)
+        return (
+          // Claims the touch so the card behind doesn't open the post when you use the player.
+          <View style={box(16, 9)} onStartShouldSetResponder={() => true}>
+            <YouTube id={m.id} start={m.start} />
+          </View>
+        )
       return (
-        <Pressable onPress={() => onLink(`https://www.youtube.com/watch?v=${m.id}${m.start ? `&t=${m.start}` : ''}`)} style={box(16, 9)}>
+        <Pressable onPress={() => (covered ? setRevealed(true) : ytInApp ? setPlaying(true) : onLink(youTubeWatchUrl(m.id, m.start)))} accessibilityLabel="Play YouTube Video" style={box(16, 9)}>
           <Image cachePolicy="memory-disk" source={{ uri: thumb }} style={{ width: '100%', height: '100%' }} contentFit="cover" blurRadius={covered ? 50 : 0} />
           <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ width: 62, height: 44, borderRadius: 12, backgroundColor: 'rgba(255,0,0,0.9)', alignItems: 'center', justifyContent: 'center' }}>

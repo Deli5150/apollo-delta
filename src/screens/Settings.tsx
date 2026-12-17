@@ -519,7 +519,7 @@ function MediaPage() {
   return (
     <Page>
       <Group title="Video">
-        <Rows>{[<Toggle key="a" k="autoplay" title="Autoplay Videos & GIFs" />, <Toggle key="m" k="mutedVideos" title="Start Videos Muted" />, <Toggle key="l" k="loopVideos" title="Loop Videos" />]}</Rows>
+        <Rows>{[<Toggle key="a" k="autoplay" title="Autoplay Videos & GIFs" />, <Toggle key="m" k="mutedVideos" title="Start Videos Muted" />, <Toggle key="l" k="loopVideos" title="Loop Videos" />, <Toggle key="y" k="youTubeInApp" title="Play YouTube in Apollo Delta" sub="Off: YouTube videos open in the YouTube app or your browser." />]}</Rows>
       </Group>
       <Group title="Previews">
         <Rows>

@@ -2,6 +2,14 @@
 
 export const CHANGELOG: Array<{ version: string; date: string; notes: string[] }> = [
   {
+    version: '1.0.15',
+    date: 'December 2026',
+    notes: [
+      'YouTube videos play right in Apollo Delta, in the feed, on posts and from links in comments.',
+      'Prefer the YouTube app? Turn it off in Settings → Media.'
+    ]
+  },
+  {
     version: '1.0.14',
     date: 'December 2026',
     notes: [
