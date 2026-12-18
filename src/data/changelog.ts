@@ -2,6 +2,14 @@
 
 export const CHANGELOG: Array<{ version: string; date: string; notes: string[] }> = [
   {
+    version: '1.0.16',
+    date: 'December 2026',
+    notes: [
+      'A new app icon: a smiling astronaut robot.',
+      'Every icon in Settings → App Icon is redrawn around the new robot.'
+    ]
+  },
+  {
     version: '1.0.15',
     date: 'December 2026',
     notes: [

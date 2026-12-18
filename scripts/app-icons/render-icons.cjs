@@ -2,10 +2,10 @@
 //   full/<id>.png   1024 px, full-bleed square (Android launcher, Windows)
 //   mac/<id>.png    1024 px in the macOS icon shape (dock)
 //   thumb/<id>.png  192 px, full-bleed (Settings → App Icon)
-//   android/<id>.png 432 px adaptive-icon layer: launchers show only its middle two-thirds, so the
-//                   icon is drawn at 5/6 size (its middle 80% shows), over a blurred, enlarged copy
+//   android/<id>.png 432 px adaptive-icon layer: launchers show only about its middle 62%, so the
+//                   icon is drawn at 0.64 size (nearly all of it shows), over a blurred, enlarged copy
 // plus icons.json (id, name, group in order). Run with Electron:
-//   electron render-icons.cjs <streamhub|apollo|watchlist> <out dir>
+//   [DEFAULT_ICON=<png>] electron render-icons.cjs <streamhub|apollo|watchlist> <out dir>
 const { app, BrowserWindow } = require('electron')
 const fs = require('fs')
 const path = require('path')
@@ -14,6 +14,8 @@ app.whenReady().then(async () => {
   const w = new BrowserWindow({ show: false, webPreferences: { offscreen: true } })
   await w.loadURL('data:text/html,<meta charset="utf-8"><body></body>')
   await w.webContents.executeJavaScript(fs.readFileSync(path.join(__dirname, 'icon-art.js'), 'utf8') + ';0')
+  // DEFAULT_ICON=<png>: a finished picture to use as the default icon, as is (Apollo Delta's).
+  if (process.env.DEFAULT_ICON) await w.webContents.executeJavaScript(`window.DEFAULT_ICON = ${JSON.stringify('data:image/png;base64,' + fs.readFileSync(process.env.DEFAULT_ICON).toString('base64'))};0`)
   const icons = await w.webContents.executeJavaScript(`(async () => {
     const list = window.CATALOGUE[${JSON.stringify(appId)}]()
     const draw = async (svg, size, mac, android) => {
@@ -33,7 +35,7 @@ app.whenReady().then(async () => {
         g.filter = 'blur(' + size / 40 + 'px)'
         g.drawImage(img, -size * 0.1, -size * 0.1, size * 1.2, size * 1.2)
         g.filter = 'none'
-        const d = size * 5 / 6, o = (size - d) / 2
+        const d = size * 0.64, o = (size - d) / 2
         g.drawImage(img, o, o, d, d)
       } else g.drawImage(img, 0, 0, size, size)
       return c.toDataURL('image/png').split(',')[1]

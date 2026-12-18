@@ -25,7 +25,8 @@ const config: ExpoConfig = {
   android: {
     package: 'app.apollodelta.reddit',
     versionCode: major * 10000 + minor * 100 + patch,
-    adaptiveIcon: { backgroundColor: '#3d4bff', foregroundImage: './assets/android-icon-foreground.png', monochromeImage: './assets/android-icon-monochrome.png' },
+    // The picture is the background layer (the foreground is empty); themed icons use the robot alone.
+    adaptiveIcon: { backgroundColor: '#4a72ea', backgroundImage: './assets/android-icon-background.png', foregroundImage: './assets/android-icon-foreground.png', monochromeImage: './assets/android-icon-monochrome.png' },
     permissions: ['REQUEST_INSTALL_PACKAGES'],
     // Reddit links open here (once allowed under Open by default: Android only verifies links for
     // Reddit's own app), and Share → Apollo Delta opens a shared Reddit link.

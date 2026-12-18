@@ -37,8 +37,12 @@ stack, updater and release tooling.
   read, visits (New Comments Highlightifier), filters. Feeds cached via `cache:*` IPC.
 - Rendering Reddit's body_html: `src/ui/htmlParse.ts` + `src/ui/Html.tsx` (own renderer, same on all platforms).
 - Video: hls.js on desktop (`src/ui/Video.web.tsx`); phones get a native player with the Android app.
-- Icon: an original mascot (rounded-delta robot with a ring) in `assets/src/icon.svg`; alternate
-  colourways in `src/ui/AppIcon.tsx` (desktop sets the dock icon). Render: `npm run icons`.
+- Icon (user's picture, 2026-12-18): an astronaut robot (helmet, visor ring, pink happy eyes,
+  antenna ball, orange collar). The default is the picture itself, `assets/src/icon-default.png`
+  (`npm run icons` → app/launcher/dock/favicon; Android uses it as the adaptive background layer).
+  The same robot in vector (`apolloSvg` in `scripts/app-icons/icon-art.js`) draws every alternate
+  icon and the monochrome/tray layers: `DEFAULT_ICON=assets/src/icon-default.png
+  desktop/node_modules/.bin/electron scripts/app-icons/render-icons.cjs apollo assets/app-icons`.
 - Android (started 2026-11-19): sign-in = Reddit's page in a WebView (`src/ui/WebSignIn.tsx`, polls
   /api/me.json from the page). `modules/delta-reddit` (Kotlin) reads the WebView's cookies incl.
   httpOnly (CookieManager), then clears them, and sends requests with OkHttp *without* a cookie jar

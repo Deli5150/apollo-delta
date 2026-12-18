@@ -31,7 +31,7 @@ export const ICON_SECTIONS: Array<{ title: string; packs: IconPack[] }> = [
   {
     title: 'Glass Icon Packs',
     packs: [
-      { id: 'Frosted', name: 'Frosted', blurb: 'A see-through robot over soft colour.' },
+      { id: 'Frosted', name: 'Frosted', blurb: 'A see-through helmet over soft colour.' },
       { id: 'Crystal', name: 'Crystal', blurb: 'Clear glass glowing in the dark.' }
     ]
   },
@@ -40,7 +40,7 @@ export const ICON_SECTIONS: Array<{ title: string; packs: IconPack[] }> = [
     packs: [
       { id: 'Moods', name: 'Moods', blurb: 'Sleepy, starstruck, grumpy and more.' },
       { id: 'Remix', name: 'Remix', blurb: 'Costumes and patterns.' },
-      { id: 'Accessories', name: 'Dress-Up', blurb: 'Hats, shades, headphones and a helmet.' },
+      { id: 'Accessories', name: 'Dress-Up', blurb: 'Hats, shades, headphones and a sun visor.' },
       { id: 'Holidays', name: 'Holidays', blurb: 'Seasonal scenes through the year.' }
     ]
   },

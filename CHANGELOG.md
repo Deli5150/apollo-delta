@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.16] - 2026-12-18
+
+- A new app icon: a smiling astronaut robot with a white helmet, pink eyes and an antenna, on Android, Mac and Windows.
+- Every alternate icon in Settings → App Icon is redrawn around the new robot: colours, art styles, frosted and crystal glass, moods, remixes, dress-up, holidays, pride and minimal. The Dress-Up astronaut is now a Sun Visor.
+- Android: the launcher icon shows the whole robot inside the circle, and the themed (monochrome) icon shows its face.
+
 ## [1.0.15] - 2026-12-17
 
 - YouTube videos play inside Apollo Delta instead of sending you to the browser: tap a YouTube post to play it right in the feed or on the post, with YouTube's own player (sound, captions, full screen).
