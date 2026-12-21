@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Apollo Delta
+GenericName=Reddit Client
+Comment=A Reddit client inspired by Apollo
+Exec=apollo-delta %U
+Icon=app.apollodelta.reddit
+Terminal=false
+Categories=Network;News;
+Keywords=reddit;apollo;
+StartupWMClass=apollo-delta

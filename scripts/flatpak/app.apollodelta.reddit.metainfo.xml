@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>app.apollodelta.reddit</id>
+  <name>Apollo Delta</name>
+  <summary>A Reddit client inspired by Apollo</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.deli5150">
+    <name>Deli5150</name>
+  </developer>
+  <description>
+    <p>Browse Reddit with feeds, comments, your inbox, pictures and videos, themes and several accounts. No API key needed: you sign in on Reddit's own page, or with Google.</p>
+    <p>Not affiliated with Reddit, Apollo or Apollo Reborn.</p>
+  </description>
+  <launchable type="desktop-id">app.apollodelta.reddit.desktop</launchable>
+  <url type="homepage">https://deli5150.github.io/apollo-delta/</url>
+  <url type="bugtracker">https://github.com/Deli5150/apollo-delta/issues</url>
+  <categories>
+    <category>Network</category>
+    <category>News</category>
+  </categories>
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-chat">intense</content_attribute>
+    <content_attribute id="social-info">mild</content_attribute>
+  </content_rating>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

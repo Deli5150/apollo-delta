@@ -73,6 +73,12 @@ stack, updater and release tooling.
   (YouTube embeds). Same model, Qwen2.5 1.5B Q4_K_M.
 - Save Video with sound: v.redd.it keeps audio separately. Android muxes with MediaMuxer
   (`DeltaReddit.muxVideo`, `src/lib/mediaFiles.ts`); desktop with mp4box.js (`desktop/media.cjs`).
+- Linux = Flatpak (user's request, 2026-12-21): `npm run dist:flatpak` (scripts/flatpak.mjs) makes
+  electron-builder's linux-unpacked for x64/arm64, then flatpak build-init/finish/export in an Ubuntu
+  container (scripts/flatpak/: permissions, Dockerfile, wrapper) on Freedesktop 25.08 + Electron2
+  BaseApp (zypak); no flatpak-builder, whose bwrap fails under Rosetta. Needs Docker (Colima). Google
+  sign-in starts the host's Chrome and updates run the host's `flatpak install --bundle`, both via
+  `flatpak-spawn --host` (`--talk-name=org.freedesktop.Flatpak`).
 - Every mobile fix or feature also goes to the desktop app (user's rule, 2026-11-24).
 
 ## Before finishing a change

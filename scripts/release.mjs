@@ -22,6 +22,8 @@ const names = [
   `ApolloDelta-${version}-mac.zip`,
   `ApolloDelta-Setup-${version}.exe`,
   `ApolloDelta-${version}-x86_64.AppImage`,
+  `ApolloDelta-${version}-x86_64.flatpak`,
+  `ApolloDelta-${version}-aarch64.flatpak`,
   `ApolloDelta-${version}.apk`,
   `ApolloDelta-${version}.ipa`
 ]

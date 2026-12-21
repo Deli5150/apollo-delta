@@ -1,0 +1,15 @@
+# Apollo Delta's Flatpak permissions (flatpak build-finish arguments, one per line).
+--share=ipc
+--share=network
+--socket=wayland
+--socket=fallback-x11
+--device=dri
+--socket=pulseaudio
+# Save Picture / Save Video go to Downloads; other folders through the file chooser portal.
+--filesystem=xdg-download
+--talk-name=org.freedesktop.Notifications
+# Tray icon.
+--talk-name=org.kde.StatusNotifierWatcher
+# Sign in with Google starts the computer's own Chrome/Edge/Brave, and updates install the new
+# bundle with the computer's flatpak: both through flatpak-spawn --host.
+--talk-name=org.freedesktop.Flatpak
