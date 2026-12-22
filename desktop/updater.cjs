@@ -3,8 +3,6 @@
 //   macOS     the release's -mac.zip, unpacked, swapped in for the running .app, then reopened
 //   Windows   the release's Setup .exe, run silently into the same folder; it reopens Apollo Delta
 //   AppImage  the new AppImage swapped in for the running file, then started
-//   Flatpak   the release's .flatpak bundle installed over this one with the host's flatpak
-//             (through flatpak-spawn --host), then started again
 // The running copy is moved aside rather than overwritten, and cleaned up on the next launch.
 const { app, shell } = require('electron')
 const { spawn, execFile } = require('node:child_process')
@@ -25,8 +23,7 @@ const CHECK_EVERY_MS = 6 * 60 * 60_000
 const PATTERNS = {
   'mac-app': /^ApolloDelta-[\d.]+-mac\.zip$/,
   'win-nsis': /^ApolloDelta-Setup-[\d.]+\.exe$/,
-  appimage: /^ApolloDelta-[\d.]+-x86_64\.AppImage$/,
-  flatpak: new RegExp(`^ApolloDelta-[\\d.]+-${process.arch === 'arm64' ? 'aarch64' : 'x86_64'}\\.flatpak$`)
+  appimage: /^ApolloDelta-[\d.]+-x86_64\.AppImage$/
 }
 
 const macBundle = () => path.resolve(process.execPath, '../../..')
@@ -35,7 +32,6 @@ function installKind() {
   if (!app.isPackaged) return 'none'
   if (process.platform === 'darwin') return macBundle().endsWith('.app') ? 'mac-app' : 'none'
   if (process.platform === 'win32') return 'win-nsis'
-  if (process.platform === 'linux' && process.env.FLATPAK_ID) return 'flatpak'
   if (process.platform === 'linux' && process.env.APPIMAGE) return 'appimage'
   return 'none'
 }
@@ -176,13 +172,6 @@ async function installUpdate() {
       const env = { ...process.env }
       for (const k of ['APPIMAGE', 'APPDIR', 'OWD', 'ARGV0', 'CHROME_DESKTOP']) delete env[k]
       afterQuit(`exec ${quote(target)}`, env)
-    } else if (kind === 'flatpak') {
-      // Into the same installation as this copy: per-user (~/.local/share/flatpak) or system-wide.
-      const info = fs.readFileSync('/.flatpak-info', 'utf8')
-      const where = /^app-path=.*\/\.local\/share\/flatpak\//m.test(info) ? '--user' : '--system'
-      await run('flatpak-spawn', ['--host', 'flatpak', 'install', where, '--noninteractive', '-y', '--bundle', downloaded], { timeout: 10 * 60_000 })
-      const id = process.env.FLATPAK_ID
-      spawn('flatpak-spawn', ['--host', 'sh', '-c', `while flatpak ps --columns=application | grep -qx ${quote(id)}; do sleep 0.3; done; exec flatpak run ${quote(id)}`], { detached: true, stdio: 'ignore' }).unref()
     } else {
       throw new Error("this copy of Apollo Delta can't update itself")
     }

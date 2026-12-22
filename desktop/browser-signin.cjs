@@ -9,7 +9,7 @@
 // Reddit then knows the browser and skips its "Prove your humanity" check, and Google remembers
 // you, so signing in is one click on your account. Reddit's own sign-in cookies are taken out of
 // it before each sign-in (so Reddit asks which account) and after (the app keeps its own copy).
-const { spawn, spawnSync } = require('node:child_process')
+const { spawn } = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
 const { DatabaseSync } = require('node:sqlite')
@@ -47,27 +47,11 @@ function candidates() {
   ]
 }
 
-// In the Flatpak the computer's own browsers are outside the sandbox: they're looked for and started
-// through flatpak-spawn --host (the app has org.freedesktop.Flatpak for this). The profile lives in
-// ~/.var/app/…, the same path on both sides, and DevTools listens on the shared network.
-const FLATPAK = Boolean(process.env.FLATPAK_ID)
-
 /** The browser sign-in will use, or null if none is installed. */
 function findBrowser() {
-  if (FLATPAK) {
-    const list = candidates()
-    const script = 'for p in "$@"; do [ -x "$p" ] && { echo "$p"; exit 0; }; done; exit 1'
-    const r = spawnSync('flatpak-spawn', ['--host', 'sh', '-c', script, 'sh', ...list.map(([, p]) => p)], { encoding: 'utf8', timeout: 10_000 })
-    const exe = r.status === 0 ? r.stdout.trim() : ''
-    const hit = list.find(([, p]) => p === exe)
-    return hit ? { name: hit[0], exe } : null
-  }
   for (const [name, exe] of candidates()) if (fs.existsSync(exe)) return { name, exe }
   return null
 }
-
-/** Starts the browser (on the host, from the Flatpak). flatpak-spawn passes SIGTERM on to it. */
-const launch = (exe, args, opts) => (FLATPAK ? spawn('flatpak-spawn', ['--host', exe, ...args], opts) : spawn(exe, args, opts))
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -162,7 +146,7 @@ function stop(child) {
 /** Starts the browser hidden on the profile and asks it (over DevTools) for its Reddit cookies. */
 async function readCookies(exe, dir) {
   fs.rmSync(path.join(dir, 'DevToolsActivePort'), { force: true })
-  const child = launch(exe, [`--user-data-dir=${dir}`, '--headless=new', '--remote-debugging-port=0', '--remote-allow-origins=*', '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' })
+  const child = spawn(exe, [`--user-data-dir=${dir}`, '--headless=new', '--remote-debugging-port=0', '--remote-allow-origins=*', '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' })
   try {
     let port = null
     for (let i = 0; i < 75 && !port; i++) {
@@ -220,7 +204,7 @@ async function signIn(dir) {
   prepareProfile(dir)
   // So Reddit asks which account, instead of carrying on as the last one.
   clearRedditSession(dir)
-  const child = launch(
+  const child = spawn(
     browser.exe,
     [`--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', '--disable-sync', '--disable-search-engine-choice-screen', '--disable-features=SigninInterceptBubble,ChromeWhatsNewUI,PrivacySandboxSettings4', '--window-size=520,760', '--app=https://www.reddit.com/login/'],
     { stdio: 'ignore' }

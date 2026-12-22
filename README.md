@@ -2,7 +2,7 @@
 
 # Apollo Delta
 
-A Reddit client inspired by [Apollo](https://apolloapp.io) and the community's [Apollo Reborn](https://apolloreborn.app), for **macOS**, **Windows**, **Linux** and **Android**.
+A Reddit client inspired by [Apollo](https://apolloapp.io) and the community's [Apollo Reborn](https://apolloreborn.app), for **macOS**, **Windows** and **Android**.
 
 **No API key needed.** You sign in on Reddit's own page (or with Google), and Apollo Delta reads Reddit with that session, the way your browser does.
 
@@ -30,7 +30,6 @@ Get the latest from [Releases](https://github.com/Deli5150/apollo-delta/releases
 
 - **Mac:** `ApolloDelta-x.y.z.dmg` (Apple silicon and Intel). The app isn't notarized: the first time, right-click it → Open.
 - **Windows:** `ApolloDelta-Setup-x.y.z.exe`.
-- **Linux:** `ApolloDelta-x.y.z-x86_64.flatpak` (or `-aarch64` for ARM). Install it with `flatpak install --user ApolloDelta-x.y.z-x86_64.flatpak`; it fetches the runtime from Flathub if needed.
 - **Android:** `ApolloDelta-x.y.z.apk`. Allow installing from your browser or file manager when Android asks.
 
 Apollo Delta updates itself: it checks for new releases and offers to install them (Settings → Updates).
@@ -65,13 +64,12 @@ npm install && (cd desktop && npm install)
 npm run dev            # desktop app with live reload
 npm run typecheck && npm test
 npm run dist:desktop   # dmg, mac.zip and Setup.exe in dist/
-npm run dist:flatpak   # Linux .flatpak bundles in dist/ (needs Docker)
 npm run release        # publish dist/ as a GitHub release (needs a CHANGELOG.md section)
 ```
 
 Android: `npx expo prebuild -p android`, then `npm run dist:android` (needs JDK 17).
 
-Icons: replace `assets/src/icon-default.png`, then `npm run icons`.
+Icons: edit `assets/src/icon.svg`, then `npm run icons`.
 
 Demo mode (sample posts, nothing sent to Reddit): `DELTA_DEMO=1` when starting the desktop app, or open `apollodelta://demo` on a phone.
 
