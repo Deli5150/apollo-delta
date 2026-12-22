@@ -78,7 +78,11 @@ stack, updater and release tooling.
   container (scripts/flatpak/: permissions, Dockerfile, wrapper) on Freedesktop 25.08 + Electron2
   BaseApp (zypak); no flatpak-builder, whose bwrap fails under Rosetta. Needs Docker (Colima). Google
   sign-in starts the host's Chrome and updates run the host's `flatpak install --bundle`, both via
-  `flatpak-spawn --host` (`--talk-name=org.freedesktop.Flatpak`).
+  `flatpak-spawn --host` (`--talk-name=org.freedesktop.Flatpak`). The launcher uses X11/XWayland when
+  its socket exists (Wayland left a Bazzite user without a window; APOLLO_DELTA_WAYLAND=1 opts in).
+  On Linux main.cjs writes userData/launch.log, shows the window after 4s even without
+  ready-to-show, and after a GPU crash or no paint in 15s restarts with the GPU off (marker file
+  userData/safe-graphics; delete it to try the GPU again).
 - Every mobile fix or feature also goes to the desktop app (user's rule, 2026-11-24).
 
 ## Before finishing a change

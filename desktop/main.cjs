@@ -22,10 +22,53 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: t
 // app-wide, whatever the folder).
 const testCopy = Boolean(process.env.DELTA_SHOTS && process.env.DELTA_USER_DATA)
 if (testCopy) app.setPath('userData', process.env.DELTA_USER_DATA)
-if (!testCopy && !app.requestSingleInstanceLock()) app.exit(0)
+
+// ── Linux start-up safety ──
+// A launch log (userData/launch.log) so a window that never appears can be diagnosed, and "safe
+// graphics" (no GPU) after a start whose window never painted: some drivers/compositors (seen on
+// Bazzite) leave a hidden window unpainted, and then nothing shows at all.
+const LINUX = process.platform === 'linux'
+const SAFE_GRAPHICS = () => path.join(app.getPath('userData'), 'safe-graphics')
+function launchLog(msg) {
+  if (!LINUX) return
+  try {
+    const file = path.join(app.getPath('userData'), 'launch.log')
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    if (fs.existsSync(file) && fs.statSync(file).size > 256_000) fs.rmSync(file)
+    fs.appendFileSync(file, `${new Date().toISOString()} [${process.pid}] ${msg}\n`)
+  } catch {}
+}
+const safeGraphics = LINUX && (process.argv.includes('--safe-graphics') || fs.existsSync(SAFE_GRAPHICS()))
+if (safeGraphics) app.disableHardwareAcceleration()
+launchLog(`start ${version} flatpak=${process.env.FLATPAK_ID || '-'} session=${process.env.XDG_SESSION_TYPE || '-'} wayland=${process.env.WAYLAND_DISPLAY || '-'} display=${process.env.DISPLAY || '-'} safeGraphics=${safeGraphics} args=${process.argv.slice(1).join(' ')}`)
+
+if (!testCopy && !app.requestSingleInstanceLock()) {
+  launchLog('another copy is running: asked it to show its window')
+  app.exit(0)
+}
 
 let win = null
 let tray = null
+let painted = false
+
+/** Starts Apollo Delta again with the GPU off, and remembers that for later starts. */
+function restartWithSafeGraphics(why) {
+  if (!LINUX || safeGraphics || testCopy) return
+  launchLog(`switching to safe graphics: ${why}`)
+  try {
+    fs.writeFileSync(SAFE_GRAPHICS(), `${new Date().toISOString()} ${why}\n`)
+  } catch {}
+  const args = [...process.argv.slice(1).filter((a) => a !== '--safe-graphics'), '--safe-graphics']
+  // In the Flatpak, through its launcher (zypak); process.argv[0] is the bare Electron binary.
+  app.relaunch(process.env.FLATPAK_ID ? { execPath: '/app/bin/apollo-delta', args } : { args })
+  app.isQuitting = true
+  app.exit(0)
+}
+
+app.on('child-process-gone', (_e, d) => {
+  launchLog(`child process gone: ${d.type} ${d.reason} (${d.exitCode})`)
+  if (d.type === 'GPU' && !painted && ['crashed', 'launch-failed', 'abnormal-exit', 'oom'].includes(d.reason)) restartWithSafeGraphics(`GPU process ${d.reason}`)
+})
 
 // YouTube's embed refuses to play without a Referer, and pages on app:// don't send one: give its
 // requests the app's website instead. Reddit's media hosts get reddit.com, as in a browser.
@@ -78,11 +121,29 @@ function createWindow() {
   // `npm run dev` points the app at the Expo dev server (live reload) instead of the built web/.
   // DELTA_DEMO=1 opens the demo (src/lib/reddit/demo.ts): sample posts, nothing sent to Reddit.
   win.loadURL((process.env.DELTA_DEV_URL || 'app://delta/') + (process.env.DELTA_DEMO ? '?demo=1' : ''))
-  win.once('ready-to-show', () => {
+  const reveal = () => {
+    if (win.isDestroyed() || win.isVisible()) return
     // Screenshot test runs open behind your windows instead of taking focus.
     if (process.env.DELTA_SHOTS) win.showInactive()
     else if (!process.argv.includes('--hidden')) win.show()
+  }
+  win.once('ready-to-show', () => {
+    painted = true
+    launchLog('window painted')
+    reveal()
   })
+  // Some Linux desktops (Wayland compositors, some GPU drivers) never paint a hidden window, so
+  // ready-to-show can fail to come: show it anyway after a moment, and if it still hasn't painted
+  // a while later, start again without the GPU.
+  setTimeout(() => {
+    if (!painted) launchLog('not painted after 4s: showing the window anyway')
+    reveal()
+  }, 4000)
+  setTimeout(() => {
+    if (!painted && !process.argv.includes('--hidden')) restartWithSafeGraphics('window not painted after 15s')
+  }, 15000)
+  win.webContents.on('did-finish-load', () => launchLog('page loaded'))
+  win.webContents.on('render-process-gone', (_e, d) => launchLog(`page process gone: ${d.reason} (${d.exitCode})`))
   win.webContents.on('did-finish-load', () => {
     // Slim scrollbars that sit on any theme.
     win.webContents.insertCSS(`
@@ -285,7 +346,10 @@ ipcMain.on('update:auto', (_e, enabled) => updater.setAuto(enabled))
 
 // ── App ──────────────────────────────────────────────────────────────────────────────────────
 
-app.on('second-instance', showWindow)
+app.on('second-instance', () => {
+  launchLog('opened again: showing the window')
+  showWindow()
+})
 app.on('activate', showWindow)
 app.on('before-quit', () => {
   app.isQuitting = true
@@ -294,6 +358,7 @@ app.on('before-quit', () => {
 app.on('window-all-closed', () => {})
 
 app.whenReady().then(() => {
+  launchLog(`ready; GPU: ${JSON.stringify(app.getGPUFeatureStatus())}`)
   app.setAppUserModelId('app.apollodelta.reddit')
   serveWeb()
   ai.register()
