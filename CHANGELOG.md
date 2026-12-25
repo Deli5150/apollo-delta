@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.17] - 2026-12-25
+
+- The ⋯ and Sort buttons at the top of a feed, a post, a profile and Search now open their menu as a drop-down right under the button, instead of a sheet from the bottom of the screen. A follow-up menu (Sort → Top → time range) opens in the same spot.
+- Swipe down on a picture to close it, as on iOS: it follows your finger and shrinks while the background fades. A short drag springs back. Swiping down on a video or the dark space around it closes too.
+- Tapping the dark space around a picture now hides or shows the controls instead of closing the viewer.
+- Desktop: drag a picture down with the mouse to close it. Clicking beside it and Esc still close it too.
+
 ## [1.0.16] - 2026-12-18
 
 - A new app icon: a smiling astronaut robot with a white helmet, pink eyes and an antenna, on Android, Mac and Windows.

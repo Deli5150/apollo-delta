@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { create } from 'zustand'
 import { addMonths, MONTH_NAMES, today } from '../lib/dates'
@@ -19,15 +19,33 @@ export interface MenuOption {
   onPress: () => void
 }
 
+/** Where a header button sits on screen (window coordinates), so its menu drops down from it. */
+export interface Anchor {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
 interface Overlay {
-  menu: { title?: string; message?: string; options: MenuOption[] } | null
+  menu: { title?: string; message?: string; options: MenuOption[]; anchor?: Anchor } | null
   date: { title?: string; value: string; onPick: (d: string) => void } | null
   custom: ReactNode | null
 }
 
 const useOverlay = create<Overlay>(() => ({ menu: null, date: null, custom: null }))
 
-export const showMenu = (title: string | undefined, options: MenuOption[], message?: string): void => useOverlay.setState({ menu: { title, options, message } })
+// A button with `menu` (IconButton) measures itself when pressed; the menu it opens right after
+// drops down from it instead of rising from the bottom.
+let pressedAnchor: (Anchor & { at: number }) | null = null
+export const setMenuAnchor = (a: Anchor): void => void (pressedAnchor = { ...a, at: Date.now() })
+function takeAnchor(): Anchor | undefined {
+  const a = pressedAnchor
+  pressedAnchor = null
+  return a && Date.now() - a.at < 1500 ? a : undefined
+}
+
+export const showMenu = (title: string | undefined, options: MenuOption[], message?: string): void => useOverlay.setState({ menu: { title, options, message, anchor: takeAnchor() } })
 export const pickDate = (value: string, onPick: (d: string) => void, title?: string): void => useOverlay.setState({ date: { value, onPick, title } })
 export const showSheet = (content: ReactNode): void => useOverlay.setState({ custom: content })
 export const closeSheet = (): void => useOverlay.setState({ custom: null })
@@ -85,10 +103,115 @@ function useLast<T>(value: T | null): T | null {
   return value ?? last.current
 }
 
+function MenuOptions({ options, close, anchor }: { options: MenuOption[]; close: () => void; anchor?: Anchor }) {
+  const compact = !!anchor
+  return (
+    <>
+      {options.map((o, i) => (
+        <Pressable
+          key={i}
+          onPress={() => {
+            close()
+            // A menu this option opens next (Top → time range) drops from the same button.
+            if (anchor) setMenuAnchor(anchor)
+            afterClose(o.onPress)
+          }}
+          style={({ pressed, hovered }: any) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: compact ? 12 : 18,
+            minHeight: compact ? 44 : 52,
+            paddingVertical: compact ? 6 : 8,
+            borderTopWidth: i ? 1 : 0,
+            borderColor: colors.separator,
+            backgroundColor: pressed || hovered ? colors.field : 'transparent'
+          })}
+        >
+          <View style={{ width: compact ? 22 : 24 }}>{o.selected && <Ionicons name="checkmark" size={compact ? 16 : 18} color={colors.accentHi} />}</View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: o.destructive ? colors.danger : colors.text, fontSize: compact ? 15 : 17 }}>{o.label}</Text>
+            {o.sub && <Text style={{ color: colors.dim, fontSize: 13 }}>{o.sub}</Text>}
+          </View>
+        </Pressable>
+      ))}
+    </>
+  )
+}
+
+/** A menu that drops down from the button that opened it (header buttons), growing from its corner. */
+function DropDown({ visible, anchor, onClose, children }: { visible: boolean; anchor: Anchor; onClose: () => void; children: ReactNode }) {
+  const insets = useSafeAreaInsets()
+  const win = useWindowDimensions()
+  const [mounted, setMounted] = useState(visible)
+  const progress = useRef(new Animated.Value(0)).current
+  useEffect(() => {
+    if (visible) {
+      setMounted(true)
+      Animated.spring(progress, { toValue: 1, useNativeDriver: NATIVE, damping: 24, stiffness: 320, mass: 0.8 }).start()
+    } else if (mounted) {
+      Animated.timing(progress, { toValue: 0, duration: 140, easing: Easing.in(Easing.cubic), useNativeDriver: NATIVE }).start(({ finished }) => finished && setMounted(false))
+    }
+  }, [visible])
+  if (!mounted) return null
+  const width = Math.min(280, win.width - 16)
+  // Under the button, its right edge lined up with the button's (or its left edge, for a button
+  // on the left half), kept on screen.
+  const fromRight = anchor.x + anchor.w / 2 > win.width / 2
+  const left = Math.max(8, Math.min(win.width - width - 8, fromRight ? anchor.x + anchor.w - width : anchor.x))
+  const top = anchor.y + anchor.h + 4
+  const maxHeight = Math.max(160, win.height - top - insets.bottom - 12)
+  const scale = progress.interpolate({ inputRange: [0, 1], outputRange: [0.82, 1] })
+  return (
+    <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+      <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.22)', opacity: progress }}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+      </Animated.View>
+      <Animated.View
+        style={{
+          position: 'absolute',
+          top,
+          left,
+          width,
+          maxHeight,
+          opacity: progress,
+          transformOrigin: fromRight ? 'top right' : 'top left',
+          transform: [{ scale }],
+          backgroundColor: colors.cardHi,
+          borderRadius: 16,
+          overflow: 'hidden',
+          borderWidth: 1,
+          borderColor: colors.border,
+          shadowColor: '#000',
+          shadowOpacity: 0.35,
+          shadowRadius: 18,
+          shadowOffset: { width: 0, height: 8 },
+          elevation: 12
+        }}
+      >
+        {children}
+      </Animated.View>
+    </Modal>
+  )
+}
+
 function MenuView() {
   const open = useOverlay((s) => s.menu)
   const menu = useLast(open)
   const close = () => useOverlay.setState({ menu: null })
+  if (menu?.anchor)
+    return (
+      <DropDown visible={!!open} anchor={menu.anchor} onClose={close}>
+        {(menu.title || menu.message) && (
+          <View style={{ paddingHorizontal: 14, paddingVertical: 9, borderBottomWidth: 1, borderColor: colors.separator }}>
+            {menu.title && <Text style={{ color: colors.dim, fontWeight: '600', fontSize: 12 }}>{menu.title}</Text>}
+            {menu.message && <Text style={{ color: colors.dim, fontSize: 12, marginTop: 2 }}>{menu.message}</Text>}
+          </View>
+        )}
+        <ScrollView>
+          <MenuOptions options={menu.options} close={close} anchor={menu.anchor} />
+        </ScrollView>
+      </DropDown>
+    )
   return (
     <BottomCard visible={!!open} onClose={close}>
       <View style={{ backgroundColor: colors.cardHi, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: colors.border }}>
@@ -98,24 +221,7 @@ function MenuView() {
             {menu?.message && <Text style={{ color: colors.dim, fontSize: 13, textAlign: 'center', marginTop: 4 }}>{menu.message}</Text>}
           </View>
         )}
-        <ScrollView style={{ maxHeight: 420 }}>
-          {menu?.options.map((o, i) => (
-            <Pressable
-              key={i}
-              onPress={() => {
-                close()
-                afterClose(o.onPress)
-              }}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, minHeight: 52, paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderColor: colors.separator, backgroundColor: pressed ? colors.field : 'transparent' })}
-            >
-              <View style={{ width: 24 }}>{o.selected && <Ionicons name="checkmark" size={18} color={colors.accentHi} />}</View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: o.destructive ? colors.danger : colors.text, fontSize: 17 }}>{o.label}</Text>
-                {o.sub && <Text style={{ color: colors.dim, fontSize: 13 }}>{o.sub}</Text>}
-              </View>
-            </Pressable>
-          ))}
-        </ScrollView>
+        <ScrollView style={{ maxHeight: 420 }}>{menu && <MenuOptions options={menu.options} close={close} />}</ScrollView>
       </View>
       <Pressable onPress={close} style={{ backgroundColor: colors.cardHi, borderRadius: 22, marginTop: 8, height: 54, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border }}>
         <Text style={{ color: colors.accentHi, fontSize: 17, fontWeight: '600' }}>Cancel</Text>

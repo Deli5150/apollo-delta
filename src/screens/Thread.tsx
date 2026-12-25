@@ -412,9 +412,9 @@ export function ThreadView({ id, focus: focus0, initial, embedded, onClose, hide
               <Text style={{ color: colors.accentHi, fontSize: fs(12), fontWeight: '700' }}>{newCount} new</Text>
             </Pressable>
           )}
-          <IconButton icon="swap-vertical" label="Sort Comments" onPress={sortMenu} />
+          <IconButton icon="swap-vertical" menu label="Sort Comments" onPress={sortMenu} />
           {Platform.OS === 'web' && <IconButton icon="refresh" label="Refresh" onPress={() => void load()} />}
-          {post && <IconButton icon="ellipsis-horizontal" label="More" onPress={() => postMenu(post, { inThread: true })} />}
+          {post && <IconButton icon="ellipsis-horizontal" menu label="More" onPress={() => postMenu(post, { inThread: true })} />}
         </View>
       }
     />

@@ -2,6 +2,14 @@
 
 export const CHANGELOG: Array<{ version: string; date: string; notes: string[] }> = [
   {
+    version: '1.0.17',
+    date: 'December 2026',
+    notes: [
+      'Menus from the buttons at the top drop down right under the button.',
+      'Swipe down on a picture to close it. Tapping around it shows or hides the controls.'
+    ]
+  },
+  {
     version: '1.0.16',
     date: 'December 2026',
     notes: [

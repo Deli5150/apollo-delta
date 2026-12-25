@@ -304,10 +304,10 @@ export function Feed({ feed, onOpen, selected, left, showBack }: FeedProps) {
       right={
         <View style={{ flexDirection: 'row' }}>
           {sub && <IconButton icon="search" label={`Search r/${feed}`} onPress={() => go('SettingsPage', { page: `search:${feed}` })} />}
-          <IconButton icon="swap-vertical" label="Sort" onPress={sortMenu} />
+          <IconButton icon="swap-vertical" menu label="Sort" onPress={sortMenu} />
           {sub && <IconButton icon="create-outline" label="New Post" onPress={() => go('Compose', { mode: 'post', sr: feed })} />}
           {Platform.OS === 'web' && <IconButton icon="refresh" label="Refresh" onPress={() => void refresh()} />}
-          <IconButton icon="ellipsis-horizontal" label="More" onPress={moreMenu} />
+          <IconButton icon="ellipsis-horizontal" menu label="More" onPress={moreMenu} />
         </View>
       }
     />

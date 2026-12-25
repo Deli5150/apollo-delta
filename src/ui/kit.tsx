@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons'
 import { Image } from 'expo-image'
-import type { ReactNode } from 'react'
+import { useRef, type ComponentRef, type ReactNode } from 'react'
 import { ActivityIndicator, Platform, Pressable, ScrollView, Switch, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useWide, useDockSpace } from '../lib/layout'
+import { setMenuAnchor } from './overlays'
 import { back, nav } from '../nav'
 import { colors, font, fs, hexA } from './theme'
 
@@ -45,9 +46,13 @@ export function Header({ title, subtitle, left, right, onBack, showBack, center,
   )
 }
 
-export function IconButton({ icon, onPress, label, color, size = 21, active, disabled, badge, style }: { icon: IconName; onPress?: () => void; label: string; color?: string; size?: number; active?: boolean; disabled?: boolean; badge?: number; style?: StyleProp<ViewStyle> }) {
+/** `menu`: the button opens a menu, which drops down from it (see showMenu). */
+export function IconButton({ icon, onPress, label, color, size = 21, active, disabled, badge, style, menu }: { icon: IconName; onPress?: () => void; label: string; color?: string; size?: number; active?: boolean; disabled?: boolean; badge?: number; style?: StyleProp<ViewStyle>; menu?: boolean }) {
+  const ref = useRef<ComponentRef<typeof Pressable>>(null)
   return (
     <Pressable
+      ref={ref}
+      onPressIn={menu ? () => ref.current?.measureInWindow((x, y, w, h) => setMenuAnchor({ x, y, w, h })) : undefined}
       onPress={onPress}
       disabled={disabled}
       accessibilityLabel={label}

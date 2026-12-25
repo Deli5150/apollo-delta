@@ -53,6 +53,7 @@ function ProfileHeader({ user, trophies, own }: { user: User; trophies: Trophy[]
               <IconButton
                 icon="ellipsis-horizontal"
                 label="More"
+                menu
                 onPress={() =>
                   showMenu(`u/${user.name}`, [
                     { label: 'Filter Their Posts', onPress: () => filterUser(user.name) },

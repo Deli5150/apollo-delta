@@ -1,14 +1,14 @@
 import { Image, type ImageLoadEventData } from 'expo-image'
 import { useEffect } from 'react'
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler'
-import Animated, { useAnimatedStyle, useSharedValue, withDecay, withSpring, withTiming } from 'react-native-reanimated'
+import Animated, { useAnimatedStyle, useSharedValue, withDecay, withSpring, withTiming, type SharedValue } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 
 // Phones: a picture in the media viewer you can pinch to zoom (1×–6×), drag around once zoomed,
-// and double-tap to zoom in on a spot (or back out). A tap beside the picture closes the viewer;
-// a tap on it hides the viewer's controls for a clean full-screen view (or brings them back).
-// Unzoomed, a sideways swipe goes to the previous or next picture (or post), the picture following
-// your finger on the way.
+// and double-tap to zoom in on a spot (or back out). A tap hides the viewer's controls for a clean
+// full-screen view (or brings them back). Unzoomed, a sideways swipe goes to the previous or next
+// picture (or post), and a swipe down closes the viewer (as on iOS): the picture follows your
+// finger either way, and `pull` (how far it's pulled down) lets the viewer fade its background.
 // The gestures run on the UI thread, so zooming stays smooth while the app is busy.
 
 const MAX = 6
@@ -18,9 +18,14 @@ const SPRING = { damping: 22, stiffness: 240, mass: 0.7 }
 export const TAP_SLOP = 12
 const SWIPE_DISTANCE = 70
 const SWIPE_VELOCITY = 650
+/** How far (or how fast) a swipe down must go to close. */
+export const CLOSE_DISTANCE = 110
+export const CLOSE_VELOCITY = 900
 
-export function ZoomImage({ uri, width, height, stageW, stageH, onClose, onLoad, onSwipe, onTap }: { uri: string; width: number; height: number; stageW: number; stageH: number; onClose: () => void; onLoad?: (e: ImageLoadEventData) => void; onSwipe?: (d: 1 | -1) => void; onTap?: () => void }) {
+export function ZoomImage({ uri, width, height, stageW, stageH, pull, onClose, onLoad, onSwipe, onTap }: { uri: string; width: number; height: number; stageW: number; stageH: number; pull: SharedValue<number>; onClose: () => void; onLoad?: (e: ImageLoadEventData) => void; onSwipe?: (d: 1 | -1) => void; onTap?: () => void }) {
   const scale = useSharedValue(1)
+  // Unzoomed, what a drag turned out to be: 0 not yet known, 1 sideways (next/previous), 2 down (close).
+  const mode = useSharedValue(0)
   const tx = useSharedValue(0)
   const ty = useSharedValue(0)
   // Where a pinch or drag started.
@@ -85,12 +90,24 @@ export function ZoomImage({ uri, width, height, stageW, stageH, onClose, onLoad,
       'worklet'
       x0.value = tx.value
       y0.value = ty.value
+      mode.value = 0
     },
     onUpdate: (e) => {
       'worklet'
       if (scale.value <= 1.01) {
-        // Unzoomed: the picture follows a sideways swipe.
-        if (onSwipe && Math.abs(e.translationX) > Math.abs(e.translationY)) tx.value = e.translationX
+        // Decided once the finger has really moved one way.
+        if (mode.value === 0) {
+          if (Math.max(Math.abs(e.translationX), Math.abs(e.translationY)) < 8) return
+          mode.value = Math.abs(e.translationX) > Math.abs(e.translationY) ? 1 : e.translationY > 0 ? 2 : 3
+        }
+        // Unzoomed: the picture follows a sideways swipe, or a pull down (shrinking a little).
+        if (mode.value === 1 && onSwipe) tx.value = e.translationX
+        else if (mode.value === 2) {
+          tx.value = e.translationX
+          ty.value = Math.max(0, e.translationY)
+          scale.value = 1 - Math.min(0.25, ty.value / (size.value.H * 2))
+          pull.value = ty.value
+        }
         return
       }
       tx.value = x0.value + e.translationX
@@ -98,7 +115,25 @@ export function ZoomImage({ uri, width, height, stageW, stageH, onClose, onLoad,
     },
     onDeactivate: (e) => {
       'worklet'
+      if (mode.value === 2) {
+        mode.value = 0
+        if (e.translationY > CLOSE_DISTANCE || e.velocityY > CLOSE_VELOCITY) {
+          // Off the bottom of the screen, then closed.
+          pull.value = withTiming(size.value.H, { duration: 180 })
+          ty.value = withTiming(size.value.H, { duration: 180 }, (done) => {
+            'worklet'
+            if (done) scheduleOnRN(onClose)
+          })
+          return
+        }
+        tx.value = withSpring(0, SPRING)
+        ty.value = withSpring(0, SPRING)
+        scale.value = withSpring(1, SPRING)
+        pull.value = withSpring(0, SPRING)
+        return
+      }
       if (scale.value <= 1.01) {
+        mode.value = 0
         const sideways = Math.abs(e.translationX) > Math.abs(e.translationY) * 1.2
         if (onSwipe && sideways && (Math.abs(e.translationX) > SWIPE_DISTANCE || Math.abs(e.velocityX) > SWIPE_VELOCITY)) scheduleOnRN(onSwipe, e.translationX < 0 ? 1 : -1)
         tx.value = withSpring(0, SPRING)
@@ -134,18 +169,13 @@ export function ZoomImage({ uri, width, height, stageW, stageH, onClose, onLoad,
   })
 
   const tap = useTapGesture({
-    // Only a real tap closes: a quick swipe over the dark bands used to count as one (issue #11).
+    // Only a real tap counts: a quick swipe used to count as one (issue #11).
     maxDistance: TAP_SLOP,
-    // A double tap zooms; only a lone tap closes or hides the controls.
+    // A double tap zooms; only a lone tap hides or shows the controls.
     requireToFail: doubleTap,
-    onActivate: (e) => {
+    onActivate: () => {
       'worklet'
-      // Outside the picture (as it's zoomed and moved now): close. On it: hide or show the controls.
-      const z = size.value
-      const dx = Math.abs(e.x - z.W / 2 - tx.value)
-      const dy = Math.abs(e.y - z.H / 2 - ty.value)
-      if (dx > (z.w * scale.value) / 2 || dy > (z.h * scale.value) / 2) scheduleOnRN(onClose)
-      else if (onTap) scheduleOnRN(onTap)
+      if (onTap) scheduleOnRN(onTap)
     }
   })
 

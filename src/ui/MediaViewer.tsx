@@ -4,6 +4,7 @@ import * as ScreenOrientation from 'expo-screen-orientation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Animated, Easing, Modal, PanResponder, Platform, Pressable, StatusBar, Text, View, useWindowDimensions } from 'react-native'
 import { GestureDetector, GestureHandlerRootView, useExclusiveGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler'
+import Re, { interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { compact, redditUrl } from '../lib/format'
@@ -17,13 +18,16 @@ import { YouTube } from './YouTube'
 import { colors } from './theme'
 import { toast, ToastHost } from './toast'
 import { Video } from './Video'
-import { TAP_SLOP, ZoomImage } from './ZoomImage'
+import { CLOSE_DISTANCE, CLOSE_VELOCITY, TAP_SLOP, ZoomImage } from './ZoomImage'
 
-// The full-screen media viewer: pictures (pinch or double-tap to zoom on phones, click on desktop; tap around to close), galleries (arrow keys / buttons),
+// The full-screen media viewer: pictures (pinch or double-tap to zoom on phones, click on desktop),
+// closed by swiping down (as on iOS; dragging the picture down with the mouse on desktop, where a
+// click beside it or Esc also closes), galleries (arrow keys / buttons),
 // videos with controls; save, copy, open the post's comments (from Gallery View, in a panel at the
 // right that follows the arrow keys from post to post). Phones swipe sideways instead of the arrows,
 // can turn sideways while it's open, and share the post or the picture/video itself. Tapping a
-// picture hides the controls (and the status bar) for a clean full-screen view; tap again for them.
+// picture or the dark space around it hides the controls (and the status bar) for a clean
+// full-screen view; tap again for them.
 // On desktop the Full Screen button does that, and a click anywhere brings them back.
 
 export function MediaViewerHost() {
@@ -42,6 +46,10 @@ export function MediaViewerHost() {
   // Phones: how far the comments sheet has been dragged down by its grabber.
   const drag = useRef(new Animated.Value(0)).current
   const insets = useSafeAreaInsets()
+  // How far the picture has been pulled down to close: fades the background and controls.
+  const pull = useSharedValue(0)
+  const backdropStyle = useAnimatedStyle(() => ({ opacity: interpolate(pull.value, [0, height * 0.6], [1, 0.15], 'clamp') }))
+  const pulledStyle = useAnimatedStyle(() => ({ opacity: interpolate(pull.value, [0, 80], [1, 0], 'clamp') }))
   const [box, setBox] = useState<{ w: number; h: number } | null>(null)
   // Phones: the Share choices (the post, or the picture/video itself).
   const [sharing, setSharing] = useState(false)
@@ -71,7 +79,8 @@ export function MediaViewerHost() {
     setZoom(false)
     setSharing(false)
     setChrome(true)
-  }, [open, slide, drag])
+    pull.value = 0
+  }, [open, slide, drag, pull])
   useEffect(() => {
     if (comments) {
       drag.setValue(0)
@@ -173,27 +182,28 @@ export function MediaViewerHost() {
       {/* A modal is its own view tree on Android: gestures need their own root inside it. */}
       <GestureHandlerRootView style={{ flex: 1 }}>
       {phone && <StatusBar hidden={!chrome} showHideTransition="fade" animated />}
-      <View onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })} style={{ flex: 1, flexDirection: 'row', backgroundColor: phone ? '#000' : 'rgba(0,0,0,0.94)' }}>
+      <View onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })} style={{ flex: 1, flexDirection: 'row' }}>
+      <Re.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: phone ? '#000' : 'rgba(0,0,0,0.94)' }, backdropStyle]} />
       <View style={{ width: stageW, height: H }}>
         {phone ? (
-          <Backdrop onTap={close} onSwipe={swipe} />
+          <Backdrop onTap={toggleChrome} onSwipe={swipe} onClose={close} />
         ) : (
           <Pressable style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onPress={close} />
         )}
         <View pointerEvents="box-none" style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           {item.kind === 'image' && phone ? (
-            <ZoomImage key={item.url} uri={item.url} {...fitted(item, loaded, room.w, room.h)} stageW={stageW} stageH={H} onClose={close} onSwipe={swipe} onLoad={(e) => setLoaded({ url: item.url, w: e.source.width, h: e.source.height })} onTap={toggleChrome} />
+            <ZoomImage key={item.url} uri={item.url} {...fitted(item, loaded, room.w, room.h)} stageW={stageW} stageH={H} pull={pull} onClose={close} onSwipe={swipe} onLoad={(e) => setLoaded({ url: item.url, w: e.source.width, h: e.source.height })} onTap={toggleChrome} />
           ) : item.kind === 'image' ? (
-            <Pressable onPress={() => setZoom((z) => !z)} style={{ ...(zoom ? { width: stageW, height: H } : fitted(item, loaded, room.w, room.h)), ...(Platform.OS === 'web' ? ({ cursor: zoom ? 'zoom-out' : 'zoom-in' } as object) : {}) }}>
+            <DragToClose key={item.url} enabled={!zoom} pull={pull} stageH={H} onClose={close} onClick={() => setZoom((z) => !z)} style={{ ...(zoom ? { width: stageW, height: H } : fitted(item, loaded, room.w, room.h)), ...(Platform.OS === 'web' ? ({ cursor: zoom ? 'zoom-out' : 'zoom-in' } as object) : {}) }}>
               <Image source={{ uri: item.url }} style={{ width: '100%', height: '100%' }} contentFit={zoom ? 'cover' : 'contain'} allowDownscaling={false} transition={100} onLoad={(e) => setLoaded({ url: item.url, w: e.source.width, h: e.source.height })} />
-            </Pressable>
+            </DragToClose>
           ) : item.kind === 'youtube' ? (
             // 16:9, as big as fits between the buttons and the post bar.
             <View style={youTubeBox(room.w, phone ? H - top - 52 - (post ? bottom + 76 : bottom) : room.h)} onStartShouldSetResponder={() => true}>
               <YouTube key={item.id} id={item.id} start={item.start} />
             </View>
           ) : phone ? (
-            <SwipeArea onSwipe={swipe} style={{ position: 'absolute', left: 0, right: 0, top: top + 52, bottom: post ? bottom + 76 : bottom }}>
+            <SwipeArea onSwipe={swipe} onClose={close} style={{ position: 'absolute', left: 0, right: 0, top: top + 52, bottom: post ? bottom + 76 : bottom }}>
               <Video hls={item.hls} mp4={item.mp4} poster={item.poster} autoPlay muted={false} loop controls />
             </SwipeArea>
           ) : (
@@ -202,6 +212,7 @@ export function MediaViewerHost() {
             </View>
           )}
         </View>
+        <Re.View pointerEvents="box-none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, pulledStyle]}>
         <Animated.View pointerEvents={chrome ? 'box-none' : 'none'} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: fade }}>
         {item.kind === 'image' && item.caption && (
           <View pointerEvents="none" style={{ position: 'absolute', bottom: bottom + (post ? 76 : 0) + 10, left: 20, right: 20, alignItems: 'center' }}>
@@ -260,6 +271,7 @@ export function MediaViewerHost() {
           </Pressable>
         )}
         </Animated.View>
+        </Re.View>
         {/* Desktop, controls hidden: a click anywhere brings them back (instead of zooming or closing). */}
         {!phone && !chrome && <Pressable accessibilityLabel="Show Controls" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onPress={toggleChrome} />}
       </View>
@@ -331,14 +343,18 @@ function fitted(item: { url: string; width?: number; height?: number }, loaded: 
   return { width: Math.round(size.w * scale), height: Math.round(size.h * scale) }
 }
 
-/** Phones: a sideways swipe over a video goes to the previous or next item; taps reach its controls. */
-function SwipeArea({ onSwipe, style, children }: { onSwipe: (d: 1 | -1) => void; style: object; children: React.ReactNode }) {
+/**
+ * Phones: a sideways swipe over a video goes to the previous or next item, a swipe down closes the
+ * viewer; taps reach its controls.
+ */
+function SwipeArea({ onSwipe, onClose, style, children }: { onSwipe: (d: 1 | -1) => void; onClose: () => void; style: object; children: React.ReactNode }) {
+  const fling = (dx: number, dy: number, vx: number, vy: number) => onFling(dx, dy, vx, vy, onSwipe, onClose)
   const pan = usePanGesture({
     activeOffsetX: [-24, 24],
-    failOffsetY: [-20, 20],
+    activeOffsetY: 24,
     onDeactivate: (e) => {
       'worklet'
-      if (Math.abs(e.translationX) > 70 || Math.abs(e.velocityX) > 650) scheduleOnRN(onSwipe, e.translationX < 0 ? 1 : -1)
+      scheduleOnRN(fling, e.translationX, e.translationY, e.velocityX, e.velocityY)
     }
   })
   return (
@@ -350,18 +366,26 @@ function SwipeArea({ onSwipe, style, children }: { onSwipe: (d: 1 | -1) => void;
   )
 }
 
+/** What a finished swipe over a video or the empty space means: next/previous sideways, close down. */
+function onFling(dx: number, dy: number, vx: number, vy: number, onSwipe: (d: 1 | -1) => void, onClose: () => void) {
+  if (Math.abs(dx) > Math.abs(dy) * 1.2) {
+    if (Math.abs(dx) > 70 || Math.abs(vx) > 650) onSwipe(dx < 0 ? 1 : -1)
+  } else if (dy > Math.abs(dx) && (dy > CLOSE_DISTANCE || vy > CLOSE_VELOCITY)) onClose()
+}
+
 /**
- * Phones: the empty space around a video or picture. A tap closes the viewer; a sideways swipe goes
- * to the previous or next item, like swiping over the picture itself. (It was a Pressable, which
- * fires on release even after a swipe, so swiping over empty space closed the viewer: issue #11.)
+ * Phones: the empty space around a video or picture. A tap hides or shows the controls; a sideways
+ * swipe goes to the previous or next item and a swipe down closes, like swiping the picture itself.
+ * (It was a Pressable, which fires on release even after a swipe: issue #11.)
  */
-function Backdrop({ onTap, onSwipe }: { onTap: () => void; onSwipe: (d: 1 | -1) => void }) {
+function Backdrop({ onTap, onSwipe, onClose }: { onTap: () => void; onSwipe: (d: 1 | -1) => void; onClose: () => void }) {
+  const fling = (dx: number, dy: number, vx: number, vy: number) => onFling(dx, dy, vx, vy, onSwipe, onClose)
   const pan = usePanGesture({
     activeOffsetX: [-24, 24],
+    activeOffsetY: 24,
     onDeactivate: (e) => {
       'worklet'
-      const sideways = Math.abs(e.translationX) > Math.abs(e.translationY) * 1.2
-      if (sideways && (Math.abs(e.translationX) > 70 || Math.abs(e.velocityX) > 650)) scheduleOnRN(onSwipe, e.translationX < 0 ? 1 : -1)
+      scheduleOnRN(fling, e.translationX, e.translationY, e.velocityX, e.velocityY)
     }
   })
   const tap = useTapGesture({
@@ -375,6 +399,56 @@ function Backdrop({ onTap, onSwipe }: { onTap: () => void; onSwipe: (d: 1 | -1) 
   return (
     <GestureDetector gesture={gesture}>
       <View collapsable={false} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+    </GestureDetector>
+  )
+}
+
+/**
+ * Desktop: the picture, which you can drag down with the mouse to close the viewer (it follows the
+ * pointer and the background fades); a click without dragging zooms in or out.
+ */
+function DragToClose({ enabled, pull, stageH, onClose, onClick, style, children }: { enabled: boolean; pull: SharedValue<number>; stageH: number; onClose: () => void; onClick: () => void; style: object; children: React.ReactNode }) {
+  const x = useSharedValue(0)
+  const y = useSharedValue(0)
+  const pan = usePanGesture({
+    enabled,
+    activeOffsetY: 8,
+    failOffsetX: [-40, 40],
+    onUpdate: (e) => {
+      'worklet'
+      x.value = e.translationX
+      y.value = Math.max(0, e.translationY)
+      pull.value = y.value
+    },
+    onDeactivate: (e) => {
+      'worklet'
+      if (e.translationY > CLOSE_DISTANCE || e.velocityY > CLOSE_VELOCITY) {
+        pull.value = withTiming(stageH, { duration: 180 })
+        y.value = withTiming(stageH, { duration: 180 }, (done) => {
+          'worklet'
+          if (done) scheduleOnRN(onClose)
+        })
+        return
+      }
+      x.value = withSpring(0)
+      y.value = withSpring(0)
+      pull.value = withSpring(0)
+    }
+  })
+  const tap = useTapGesture({
+    maxDistance: TAP_SLOP,
+    onActivate: () => {
+      'worklet'
+      scheduleOnRN(onClick)
+    }
+  })
+  const gesture = useExclusiveGestures(pan, tap)
+  const moved = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }, { translateY: y.value }, { scale: 1 - Math.min(0.25, y.value / (stageH * 2)) }] }))
+  return (
+    <GestureDetector gesture={gesture}>
+      <Re.View collapsable={false} style={[style, moved]}>
+        {children}
+      </Re.View>
     </GestureDetector>
   )
 }

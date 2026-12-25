@@ -110,8 +110,8 @@ export function SearchView({ scope }: { scope?: string }) {
         </View>
         {submitted && (
           <>
-            <IconButton icon="swap-vertical" label="Sort" onPress={sortMenu} />
-            <IconButton icon="calendar-outline" label="Time" onPress={timeMenu} />
+            <IconButton icon="swap-vertical" menu label="Sort" onPress={sortMenu} />
+            <IconButton icon="calendar-outline" menu label="Time" onPress={timeMenu} />
           </>
         )}
       </View>
